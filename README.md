@@ -1,16 +1,54 @@
-# React + Vite
+# FocusFlow
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A calm, distraction-free **Study With Me** web application built with React, Vite, Tailwind CSS, Framer Motion, and Lucide Icons.
 
-Currently, two official plugins are available:
+## Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Pomodoro Timer**: 25/5 Focus, 50/10 Deep Work, 90-Minute Session, and Custom Timer with circular progress animation, auto-start options, browser notifications, and procedural alarm chimes.
+- **Auto Focus Session**: Clicking **Start** transitions into a distraction-free fullscreen Focus Session; exit via `ESC`, timer completion, or **Back to Dashboard** at the top of the screen.
+- **10 Atmosphere Scenes**: High-resolution photographic backgrounds with smooth crossfade transitions, subtle parallax, and `localStorage` persistence.
+- **Ambient Soundscapes**: Procedural Web Audio API engine for Rain, Thunder, Fireplace, Ocean Waves, Forest Birds, Café Noise, Wind, and White Noise — each with individual play/pause and volume sliders.
+- **Instrumental Music Player**: Built-in relaxing instrumental playlists with Play/Pause, Next/Previous, Shuffle, Repeat, and Volume control.
+- **Productivity Tools**: Session Tasks (todo list), Quick Notes with auto-save, and Study Stats (today's focus, weekly focus, completed sessions, daily streak) persisted in `localStorage`.
+- **Customization & Shortcuts**: Dark/Light theme, accent color picker, and keyboard shortcuts (`Space` = Start/Pause, `R` = Reset, `F` = Focus Mode, `ESC` = Exit Focus Session).
 
-## React Compiler
+## Getting Started
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+### Installation
 
-## Expanding the Oxlint configuration
+```bash
+npm install
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+### Local Development
+
+```bash
+npm run dev
+```
+
+### Production Build
+
+```bash
+npm run build
+```
+
+### Lint
+
+```bash
+npm run lint
+```
+
+## Deployment
+
+### Vercel
+Includes `vercel.json` for SPA routing.
+```bash
+npm i -g vercel
+vercel
+```
+
+### Netlify
+Includes `netlify.toml` configured with `npm run build` and `dist` publish directory.
+
+### GitHub Pages
+Includes `.github/workflows/deploy.yml` for automated builds and deployment on push to `main`.
