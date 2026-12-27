@@ -39,6 +39,7 @@ import {
   Lock,
   Crown,
   User,
+  Search,
   Image as ImageIcon,
   ListChecks,
   FileText,
@@ -53,6 +54,7 @@ import PricingPage from './components/PricingPage';
 import CheckoutModal from './components/CheckoutModal';
 import AccountModal from './components/AccountModal';
 import AdminPanel from './components/AdminPanel';
+import FloatingMusicPlayer from './components/FloatingMusicPlayer';
 import SettingsModal from './components/SettingsModal';
 import { hasPlanAccess } from './data/plans';
 import TodoPanel from './components/TodoPanel';
@@ -138,6 +140,7 @@ export default function App() {
   const [checkoutState, setCheckoutState] = useState(null); // { plan, billing } | null
   const [accountOpen, setAccountOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [musicSearchOpen, setMusicSearchOpen] = useState(false);
 
   useEffect(() => localStorage.setItem('ff_plan', currentPlan), [currentPlan]);
   useEffect(() => localStorage.setItem('ff_sub_status', subStatus), [subStatus]);
@@ -735,6 +738,15 @@ export default function App() {
                 )}
 
                 <button
+                  onClick={() => setMusicSearchOpen((o) => !o)}
+                  className={`p-2.5 rounded-full border backdrop-blur-xl transition hover:scale-105 cursor-pointer ${subtleBtn}`}
+                  title="Search Music (YouTube API)"
+                  aria-label="Search Music"
+                >
+                  <Search className="w-4 h-4" />
+                </button>
+
+                <button
                   onClick={openPiP}
                   className={`p-2.5 rounded-full border backdrop-blur-xl transition hover:scale-105 cursor-pointer ${subtleBtn}`}
                   title="Floating Mini Timer (PiP)"
@@ -1299,6 +1311,16 @@ export default function App() {
         onClose={() => setAdminOpen(false)}
         invoices={invoices}
       />
+
+      {/* Persistent Floating Music Search Mini-Player */}
+      {!showLanding && !showPricing && (
+        <FloatingMusicPlayer
+          isOpen={musicSearchOpen}
+          onClose={() => setMusicSearchOpen(false)}
+          onToggleOpen={() => setMusicSearchOpen((o) => !o)}
+          focusMode={focusMode}
+        />
+      )}
     </div>
   );
 }
