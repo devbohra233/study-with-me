@@ -45,6 +45,7 @@ import {
 } from 'lucide-react';
 import BackgroundScene from './components/BackgroundScene';
 import BrandLogo from './components/BrandLogo';
+import LandingPage from './components/LandingPage';
 import SettingsModal from './components/SettingsModal';
 import TodoPanel from './components/TodoPanel';
 import NotesPanel from './components/NotesPanel';
@@ -121,8 +122,9 @@ function getDailyQuote() {
 }
 
 export default function App() {
-  // Loading splash screen
+  // Loading splash screen & Welcome Landing Page gate
   const [booting, setBooting] = useState(true);
+  const [showLanding, setShowLanding] = useState(true);
   useEffect(() => {
     const t = setTimeout(() => setBooting(false), 750);
     return () => clearTimeout(t);
@@ -518,7 +520,17 @@ export default function App() {
       />
 
       <AnimatePresence mode="wait">
-        {focusMode ? (
+        {showLanding ? (
+          <motion.div
+            key="landing-page"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.35 }}
+          >
+            <LandingPage onEnter={() => setShowLanding(false)} isLightTheme={isLightTheme} />
+          </motion.div>
+        ) : focusMode ? (
           /* ════════════════ FOCUS MODE ════════════════ */
           <motion.div
             key="focus-session"
@@ -607,7 +619,11 @@ export default function App() {
           >
             {/* Top Bar */}
             <header className="w-full max-w-[1460px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-2 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3 min-w-0">
+              <button
+                onClick={() => setShowLanding(true)}
+                className="flex items-center gap-3 min-w-0 text-left hover:opacity-85 transition cursor-pointer"
+                title="Back to Welcome Page"
+              >
                 <BrandLogo className="w-9 h-9 shrink-0" />
                 <div className="min-w-0">
                   <div className="text-base sm:text-lg font-semibold tracking-tight leading-none">
@@ -617,7 +633,7 @@ export default function App() {
                     {greeting} · {dateStr}
                   </div>
                 </div>
-              </div>
+              </button>
 
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <div
