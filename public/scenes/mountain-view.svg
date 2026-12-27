@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="msky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="50%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+    <radialGradient id="msun" cx="72%" cy="28%" r="30%">
+      <stop offset="0%" stop-color="#fef3c7" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#fef3c7" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#msky)"/>
+  <rect width="1920" height="1080" fill="url(#msun)"/>
+  <!-- Distant snow mountains -->
+  <polygon points="0,820 340,420 680,820" fill="#1e293b"/>
+  <polygon points="340,420 260,515 320,500 370,530 420,515" fill="#e2e8f0" opacity="0.85"/>
+  <polygon points="480,860 920,340 1360,860" fill="#0f172a"/>
+  <polygon points="920,340 815,465 890,445 960,485 1025,465" fill="#f8fafc" opacity="0.9"/>
+  <polygon points="1080,860 1480,410 1920,860" fill="#1e293b"/>
+  <polygon points="1480,410 1390,510 1455,495 1525,525 1570,510" fill="#e2e8f0" opacity="0.85"/>
+  <!-- Modern cabin window frame -->
+  <rect x="0" y="0" width="60" height="1080" fill="#1c1917"/>
+  <rect x="1860" y="0" width="60" height="1080" fill="#1c1917"/>
+  <rect x="0" y="0" width="1920" height="50" fill="#1c1917"/>
+  <rect x="945" y="0" width="24" height="1080" fill="#1c1917"/>
+  <rect x="0" y="920" width="1920" height="160" fill="#292524"/>
+</svg>

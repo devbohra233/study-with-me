@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="55%" stop-color="#e2e8f0"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+    <radialGradient id="windowGlow" cx="25%" cy="30%" r="55%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#wall)"/>
+  <rect width="1920" height="1080" fill="url(#windowGlow)"/>
+  <!-- Minimalist white desk -->
+  <rect y="780" width="1920" height="300" fill="#f1f5f9"/>
+  <rect y="780" width="1920" height="8" fill="#cbd5e1"/>
+  <!-- Silver laptop -->
+  <rect x="740" y="610" width="440" height="270" rx="14" fill="#334155"/>
+  <rect x="758" y="628" width="404" height="234" rx="6" fill="#e0f2fe"/>
+  <rect x="700" y="880" width="520" height="16" rx="6" fill="#94a3b8"/>
+  <!-- Notebook & coffee cup -->
+  <rect x="1260" y="810" width="170" height="90" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/>
+  <rect x="520" y="820" width="66" height="72" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/>
+  <!-- Indoor plant -->
+  <rect x="310" y="710" width="90" height="80" rx="12" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="3"/>
+  <path d="M355,710 Q320,620 280,600 Q340,610 355,690 Q360,580 390,550 Q385,620 365,695 Q410,610 450,620 Q395,650 365,710 Z" fill="#10b981" opacity="0.8"/>
+</svg>

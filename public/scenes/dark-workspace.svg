@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="dwall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#09090b"/>
+      <stop offset="100%" stop-color="#18181b"/>
+    </linearGradient>
+    <radialGradient id="led" cx="50%" cy="62%" r="42%">
+      <stop offset="0%" stop-color="#818cf8" stop-opacity="0.28"/>
+      <stop offset="60%" stop-color="#6366f1" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#dwall)"/>
+  <rect width="1920" height="1080" fill="url(#led)"/>
+  <!-- Subtle LED strip -->
+  <rect x="340" y="768" width="1240" height="6" rx="3" fill="#818cf8" opacity="0.75"/>
+  <!-- Matte black desk -->
+  <rect y="774" width="1920" height="306" fill="#09090b"/>
+  <rect y="774" width="1920" height="4" fill="#27272a"/>
+  <!-- Minimal monitor -->
+  <rect x="640" y="420" width="640" height="310" rx="14" fill="#18181b" stroke="#27272a" stroke-width="4"/>
+  <rect x="656" y="436" width="608" height="278" rx="6" fill="#0f172a"/>
+  <rect x="935" y="730" width="50" height="44" fill="#18181b"/>
+  <!-- Mechanical keyboard -->
+  <rect x="770" y="810" width="380" height="82" rx="10" fill="#18181b" stroke="#3f3f46" stroke-width="2"/>
+  <rect x="790" y="826" width="340" height="50" rx="4" fill="#27272a"/>
+</svg>
