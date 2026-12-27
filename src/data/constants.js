@@ -33,15 +33,15 @@ export const ALARM_SOUNDS = [
 ];
 
 export const SCENES = [
-  { id: 'cozy-study', name: 'Cozy Study Room', tag: 'Warm Lamp' },
+  { id: 'cozy-study', name: 'Cozy Room', tag: 'Warm Lamp' },
   { id: 'rainy-window', name: 'Rainy Window', tag: 'Drizzle' },
-  { id: 'coffee-shop', name: 'Coffee Shop', tag: 'Espresso' },
   { id: 'library', name: 'Library', tag: 'Quiet' },
-  { id: 'night-workspace', name: 'Night Workspace', tag: 'Midnight' },
+  { id: 'coffee-shop', name: 'Coffee Shop', tag: 'Espresso' },
   { id: 'forest-cabin', name: 'Forest Cabin', tag: 'Pine' },
-  { id: 'beach-sunset', name: 'Beach Sunset', tag: 'Horizon' },
   { id: 'mountain-view', name: 'Mountain View', tag: 'Alpine' },
-  { id: 'minimal-white', name: 'Minimal White Desk', tag: 'Light' },
+  { id: 'beach-sunset', name: 'Beach Sunset', tag: 'Horizon' },
+  { id: 'night-workspace', name: 'Night Workspace', tag: 'Midnight' },
+  { id: 'minimal-white', name: 'Minimal Workspace', tag: 'Light' },
   { id: 'dark-workspace', name: 'Dark Workspace', tag: 'Minimal' },
 ];
 
