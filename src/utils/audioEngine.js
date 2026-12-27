@@ -1,5 +1,5 @@
 // Procedural Web Audio API engine for FocusFlow
-// Zero external audio files required — fast, reliable, offline-ready.
+// Zero external audio files required — 100% original, royalty-free, offline-ready.
 
 class AudioEngine {
   constructor() {
@@ -23,7 +23,7 @@ class AudioEngine {
     return this.ctx;
   }
 
-  createNoiseBuffer(seconds = 3, type = 'white') {
+  createNoiseBuffer(seconds = 4, type = 'white') {
     const ctx = this.ensureContext();
     const bufferSize = ctx.sampleRate * seconds;
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
@@ -45,7 +45,6 @@ class AudioEngine {
         data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.05;
         b6 = white * 0.115926;
       } else {
-        // brown
         data[i] = (lastOut + 0.02 * white) / 1.02;
         lastOut = data[i];
         data[i] *= 1.8;
@@ -65,148 +64,164 @@ class AudioEngine {
     const nodes = [];
     let intervalId = null;
 
-    if (id === 'rain') {
+    const addFilteredNoise = (type, filterType, freq, q = 0.8, lfoFreq = 0, lfoGainVal = 0) => {
       const src = ctx.createBufferSource();
-      src.buffer = this.createNoiseBuffer(4, 'pink');
+      src.buffer = this.createNoiseBuffer(4, type);
       src.loop = true;
       const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.value = 1100;
-      filter.Q.value = 0.6;
+      filter.type = filterType;
+      filter.frequency.value = freq;
+      filter.Q.value = q;
+      if (lfoFreq > 0) {
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        lfo.frequency.value = lfoFreq;
+        lfoGain.gain.value = lfoGainVal;
+        lfo.connect(lfoGain);
+        lfoGain.connect(filter.frequency);
+        lfo.start();
+        nodes.push(lfo, lfoGain);
+      }
       src.connect(filter);
       filter.connect(gain);
       src.start();
       nodes.push(src, filter);
-    } else if (id === 'thunder') {
-      const src = ctx.createBufferSource();
-      src.buffer = this.createNoiseBuffer(5, 'brown');
-      src.loop = true;
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.value = 140;
-      src.connect(filter);
-      filter.connect(gain);
-      src.start();
-      nodes.push(src, filter);
-    } else if (id === 'fireplace') {
-      const src = ctx.createBufferSource();
-      src.buffer = this.createNoiseBuffer(4, 'brown');
-      src.loop = true;
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.value = 420;
-      src.connect(filter);
-      filter.connect(gain);
-      src.start();
-      nodes.push(src, filter);
-      intervalId = setInterval(() => {
-        if (Math.random() > 0.45) {
-          const pop = ctx.createOscillator();
-          const popGain = ctx.createGain();
-          pop.type = 'triangle';
-          pop.frequency.setValueAtTime(180 + Math.random() * 500, ctx.currentTime);
-          popGain.gain.setValueAtTime(0.06, ctx.currentTime);
-          popGain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.06);
-          pop.connect(popGain);
-          popGain.connect(gain);
-          pop.start();
-          pop.stop(ctx.currentTime + 0.07);
-        }
-      }, 280);
-    } else if (id === 'ocean') {
-      const src = ctx.createBufferSource();
-      src.buffer = this.createNoiseBuffer(5, 'pink');
-      src.loop = true;
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.value = 500;
-      const lfo = ctx.createOscillator();
-      const lfoGain = ctx.createGain();
-      lfo.frequency.value = 0.12;
-      lfoGain.gain.value = 320;
-      lfo.connect(lfoGain);
-      lfoGain.connect(filter.frequency);
-      src.connect(filter);
-      filter.connect(gain);
-      src.start();
-      lfo.start();
-      nodes.push(src, filter, lfo, lfoGain);
-    } else if (id === 'birds') {
-      const bg = ctx.createBufferSource();
-      bg.buffer = this.createNoiseBuffer(4, 'pink');
-      bg.loop = true;
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.value = 350;
-      const bgGain = ctx.createGain();
-      bgGain.gain.value = 0.18;
-      bg.connect(filter);
-      filter.connect(bgGain);
-      bgGain.connect(gain);
-      bg.start();
-      nodes.push(bg, filter, bgGain);
+    };
 
-      intervalId = setInterval(() => {
-        if (Math.random() > 0.35) {
+    switch (id) {
+      case 'rain':
+        addFilteredNoise('pink', 'bandpass', 1100, 0.6);
+        break;
+      case 'heavyrain':
+        addFilteredNoise('white', 'bandpass', 950, 0.5);
+        addFilteredNoise('brown', 'lowpass', 380, 0.7);
+        break;
+      case 'thunder':
+        addFilteredNoise('brown', 'lowpass', 140, 0.8, 0.08, 60);
+        break;
+      case 'ocean':
+        addFilteredNoise('pink', 'lowpass', 480, 0.7, 0.12, 300);
+        break;
+      case 'river':
+        addFilteredNoise('pink', 'bandpass', 720, 0.9, 0.25, 160);
+        break;
+      case 'waterfall':
+        addFilteredNoise('white', 'lowpass', 1800, 0.5);
+        break;
+      case 'fireplace':
+        addFilteredNoise('brown', 'lowpass', 420, 0.7);
+        intervalId = setInterval(() => {
+          if (Math.random() > 0.45) {
+            const pop = ctx.createOscillator();
+            const pg = ctx.createGain();
+            pop.type = 'triangle';
+            pop.frequency.setValueAtTime(180 + Math.random() * 520, ctx.currentTime);
+            pg.gain.setValueAtTime(0.06, ctx.currentTime);
+            pg.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.06);
+            pop.connect(pg);
+            pg.connect(gain);
+            pop.start();
+            pop.stop(ctx.currentTime + 0.07);
+          }
+        }, 260);
+        break;
+      case 'wind':
+        addFilteredNoise('pink', 'bandpass', 340, 2.2, 0.18, 180);
+        break;
+      case 'birds':
+        addFilteredNoise('pink', 'lowpass', 320, 0.7);
+        intervalId = setInterval(() => {
+          if (Math.random() > 0.35) {
+            const osc = ctx.createOscillator();
+            const cg = ctx.createGain();
+            const base = 2200 + Math.random() * 1400;
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(base, ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(base * 1.25, ctx.currentTime + 0.09);
+            cg.gain.setValueAtTime(0.001, ctx.currentTime);
+            cg.gain.linearRampToValueAtTime(0.075, ctx.currentTime + 0.03);
+            cg.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.19);
+            osc.connect(cg);
+            cg.connect(gain);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.21);
+          }
+        }, 1150);
+        break;
+      case 'crickets':
+        intervalId = setInterval(() => {
           const osc = ctx.createOscillator();
-          const cGain = ctx.createGain();
-          const base = 2200 + Math.random() * 1400;
+          const cg = ctx.createGain();
           osc.type = 'sine';
-          osc.frequency.setValueAtTime(base, ctx.currentTime);
-          osc.frequency.exponentialRampToValueAtTime(base * 1.28, ctx.currentTime + 0.09);
-          osc.frequency.exponentialRampToValueAtTime(base * 0.92, ctx.currentTime + 0.18);
-          cGain.gain.setValueAtTime(0.001, ctx.currentTime);
-          cGain.gain.linearRampToValueAtTime(0.08, ctx.currentTime + 0.03);
-          cGain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.2);
-          osc.connect(cGain);
-          cGain.connect(gain);
+          osc.frequency.setValueAtTime(3800 + Math.random() * 350, ctx.currentTime);
+          cg.gain.setValueAtTime(0.001, ctx.currentTime);
+          cg.gain.linearRampToValueAtTime(0.04, ctx.currentTime + 0.02);
+          cg.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.08);
+          osc.connect(cg);
+          cg.connect(gain);
           osc.start();
-          osc.stop(ctx.currentTime + 0.22);
-        }
-      }, 1100);
-    } else if (id === 'cafe') {
-      const src = ctx.createBufferSource();
-      src.buffer = this.createNoiseBuffer(5, 'pink');
-      src.loop = true;
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.value = 650;
-      filter.Q.value = 0.9;
-      src.connect(filter);
-      filter.connect(gain);
-      src.start();
-      nodes.push(src, filter);
-    } else if (id === 'wind') {
-      const src = ctx.createBufferSource();
-      src.buffer = this.createNoiseBuffer(5, 'pink');
-      src.loop = true;
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.value = 340;
-      filter.Q.value = 2.2;
-      const lfo = ctx.createOscillator();
-      const lfoGain = ctx.createGain();
-      lfo.frequency.value = 0.18;
-      lfoGain.gain.value = 180;
-      lfo.connect(lfoGain);
-      lfoGain.connect(filter.frequency);
-      src.connect(filter);
-      filter.connect(gain);
-      src.start();
-      lfo.start();
-      nodes.push(src, filter, lfo, lfoGain);
-    } else {
-      // whitenoise
-      const src = ctx.createBufferSource();
-      src.buffer = this.createNoiseBuffer(3, 'white');
-      src.loop = true;
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.value = 4000;
-      src.connect(filter);
-      filter.connect(gain);
-      src.start();
-      nodes.push(src, filter);
+          osc.stop(ctx.currentTime + 0.09);
+        }, 180);
+        break;
+      case 'keyboard':
+        intervalId = setInterval(() => {
+          if (Math.random() > 0.25) {
+            const osc = ctx.createOscillator();
+            const kg = ctx.createGain();
+            const filter = ctx.createBiquadFilter();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(140 + Math.random() * 180, ctx.currentTime);
+            filter.type = 'bandpass';
+            filter.frequency.value = 1800 + Math.random() * 1000;
+            filter.Q.value = 2;
+            kg.gain.setValueAtTime(0.055, ctx.currentTime);
+            kg.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.045);
+            osc.connect(filter);
+            filter.connect(kg);
+            kg.connect(gain);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.05);
+          }
+        }, 150);
+        break;
+      case 'cafe':
+        addFilteredNoise('pink', 'bandpass', 650, 0.9, 0.2, 120);
+        break;
+      case 'library':
+        addFilteredNoise('brown', 'lowpass', 220, 0.6);
+        break;
+      case 'train':
+        addFilteredNoise('brown', 'lowpass', 260, 0.8, 0.45, 70);
+        break;
+      case 'airplane':
+        addFilteredNoise('brown', 'lowpass', 300, 0.7);
+        break;
+      case 'pinknoise':
+        addFilteredNoise('pink', 'lowpass', 3500, 0.7);
+        break;
+      case 'brownnoise':
+        addFilteredNoise('brown', 'lowpass', 500, 0.7);
+        break;
+      case 'fan':
+        addFilteredNoise('brown', 'bandpass', 280, 1.2, 0.5, 45);
+        break;
+      case 'clock':
+        intervalId = setInterval(() => {
+          const osc = ctx.createOscillator();
+          const tg = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(920, ctx.currentTime);
+          tg.gain.setValueAtTime(0.07, ctx.currentTime);
+          tg.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.03);
+          osc.connect(tg);
+          tg.connect(gain);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.04);
+        }, 1000);
+        break;
+      default:
+        addFilteredNoise('white', 'lowpass', 4000, 0.7);
+        break;
     }
 
     this.ambientNodes.set(id, { gain, nodes, intervalId });

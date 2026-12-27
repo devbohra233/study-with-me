@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Sun,
@@ -16,46 +16,84 @@ import {
   Volume2,
   Music,
   CloudRain,
+  CloudDrizzle,
   CloudLightning,
   Flame,
   Waves,
+  Droplets,
+  Droplet,
   Bird,
+  Bug,
   Coffee,
+  BookOpen,
+  TrainFront,
+  Plane,
   Wind,
+  Keyboard,
   Radio,
+  AudioLines,
+  Activity,
+  Fan,
+  Clock,
+  Heart,
   Image as ImageIcon,
+  ListChecks,
+  FileText,
+  BarChart3,
+  PictureInPicture2,
+  Download,
 } from 'lucide-react';
 import BackgroundScene from './components/BackgroundScene';
 import BrandLogo from './components/BrandLogo';
 import SettingsModal from './components/SettingsModal';
-import { AMBIENT_SOUNDS, MUSIC_TRACKS, SCENES } from './data/constants';
+import TodoPanel from './components/TodoPanel';
+import NotesPanel from './components/NotesPanel';
+import StatsPanel from './components/StatsPanel';
+import {
+  AMBIENT_SOUNDS,
+  FONT_OPTIONS,
+  MUSIC_TRACKS,
+  QUOTES,
+  SCENE_CATEGORIES,
+  SCENES,
+  TIMER_MODES,
+} from './data/constants';
 import { audioEngine } from './utils/audioEngine';
 
 const DEFAULT_SETTINGS = {
   theme: 'dark',
   accent: '#818cf8',
+  fontId: 'jakarta',
+  clockFormat: '24',
+  blurAmount: 0,
+  dailyGoal: 4,
   alarmSound: 'chime',
   notifications: false,
   autoStartBreak: false,
   autoStartFocus: false,
 };
 
-const TIMER_MODES = [
-  { id: 'pomodoro', label: 'Pomodoro', minutes: 25 },
-  { id: 'short', label: 'Short Break', minutes: 5 },
-  { id: 'long', label: 'Long Break', minutes: 15 },
-  { id: 'custom', label: 'Custom', minutes: 45 },
-];
-
 const SOUND_ICONS = {
   CloudRain,
+  CloudDrizzle,
   CloudLightning,
-  Flame,
   Waves,
-  Bird,
-  Coffee,
+  Droplets,
+  Droplet,
+  Flame,
   Wind,
+  Bird,
+  Bug,
+  Keyboard,
+  Coffee,
+  BookOpen,
+  TrainFront,
+  Plane,
   Radio,
+  AudioLines,
+  Activity,
+  Fan,
+  Clock,
 };
 
 function loadLS(key, fallback) {
@@ -67,14 +105,59 @@ function loadLS(key, fallback) {
   }
 }
 
+function getTodayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function getGreeting(hour) {
+  if (hour < 12) return 'Good Morning';
+  if (hour < 18) return 'Good Afternoon';
+  return 'Good Evening';
+}
+
+function getDailyQuote() {
+  const dayIndex = Math.floor(Date.now() / 86400000) % QUOTES.length;
+  return QUOTES[dayIndex];
+}
+
 export default function App() {
+  // Loading splash screen
+  const [booting, setBooting] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setBooting(false), 750);
+    return () => clearTimeout(t);
+  }, []);
+
   // Persisted settings & scene
   const [sceneId, setSceneId] = useState(() => localStorage.getItem('ff_scene') || 'cozy-study');
   const [settings, setSettings] = useState(() => ({
     ...DEFAULT_SETTINGS,
     ...loadLS('ff_settings', {}),
   }));
-  const [customMinutes, setCustomMinutes] = useState(() => loadLS('ff_custom_mins', 45));
+  const [customMinutes, setCustomMinutes] = useState(() => loadLS('ff_custom_mins', 35));
+
+  // Favorites & filters (persisted in Local Storage)
+  const [favScenes, setFavScenes] = useState(() => loadLS('ff_fav_scenes', []));
+  const [favMusic, setFavMusic] = useState(() => loadLS('ff_fav_music', []));
+  const [favSounds, setFavSounds] = useState(() => loadLS('ff_fav_sounds', []));
+  const [sceneCategory, setSceneCategory] = useState('All');
+  const [soundFavOnly, setSoundFavOnly] = useState(false);
+  const [motionMode, setMotionMode] = useState(() => localStorage.getItem('ff_motion_mode') || 'animated');
+
+  useEffect(() => localStorage.setItem('ff_fav_scenes', JSON.stringify(favScenes)), [favScenes]);
+  useEffect(() => localStorage.setItem('ff_fav_music', JSON.stringify(favMusic)), [favMusic]);
+  useEffect(() => localStorage.setItem('ff_fav_sounds', JSON.stringify(favSounds)), [favSounds]);
+  useEffect(() => localStorage.setItem('ff_motion_mode', motionMode), [motionMode]);
+
+  const toggleFav = (setter, id) => {
+    setter((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  // Productivity state
+  const [todos, setTodos] = useState(() => loadLS('ff_todos', []));
+  const [notes, setNotes] = useState(() => loadLS('ff_notes', ''));
+  const [history, setHistory] = useState(() => loadLS('ff_history', {}));
+  const [rightTab, setRightTab] = useState('scenes'); // 'scenes' | 'tasks' | 'notes' | 'stats'
 
   // Timer state
   const [modeId, setModeId] = useState(() => localStorage.getItem('ff_timer_mode') || 'pomodoro');
@@ -89,37 +172,80 @@ export default function App() {
 
   const [secondsLeft, setSecondsLeft] = useState(() => getModeSeconds());
   const [isRunning, setIsRunning] = useState(false);
-  const [focusSession, setFocusSession] = useState(false);
-
+  const [focusMode, setFocusMode] = useState(false);
   const totalSeconds = getModeSeconds();
 
-  // Live clock
+  // Live clock & daily quote
   const [now, setNow] = useState(() => new Date());
+  const [quote] = useState(() => getDailyQuote());
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);
   }, []);
 
-  // Persist preferences
+  // PWA install prompt
+  const [installPrompt, setInstallPrompt] = useState(null);
   useEffect(() => {
-    localStorage.setItem('ff_scene', sceneId);
-  }, [sceneId]);
+    const handler = (e) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
 
-  useEffect(() => {
-    localStorage.setItem('ff_timer_mode', modeId);
-  }, [modeId]);
-
-  useEffect(() => {
-    localStorage.setItem('ff_custom_mins', JSON.stringify(customMinutes));
-  }, [customMinutes]);
+  // Persist everything to Local Storage
+  useEffect(() => localStorage.setItem('ff_scene', sceneId), [sceneId]);
+  useEffect(() => localStorage.setItem('ff_timer_mode', modeId), [modeId]);
+  useEffect(() => localStorage.setItem('ff_custom_mins', JSON.stringify(customMinutes)), [customMinutes]);
+  useEffect(() => localStorage.setItem('ff_todos', JSON.stringify(todos)), [todos]);
+  useEffect(() => localStorage.setItem('ff_notes', JSON.stringify(notes)), [notes]);
+  useEffect(() => localStorage.setItem('ff_history', JSON.stringify(history)), [history]);
 
   useEffect(() => {
     localStorage.setItem('ff_settings', JSON.stringify(settings));
     document.documentElement.style.setProperty('--accent', settings.accent);
     document.documentElement.style.setProperty('--accent-soft', `${settings.accent}28`);
+    const font = FONT_OPTIONS.find((f) => f.id === settings.fontId) || FONT_OPTIONS[0];
+    document.body.style.fontFamily = font.family;
   }, [settings]);
 
-  // Select mode helper
+  // Focus Mode mouse inactivity auto-hide
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const hideRef = useRef(null);
+  useEffect(() => {
+    if (!focusMode) return;
+    const reveal = () => {
+      setControlsVisible(true);
+      if (hideRef.current) clearTimeout(hideRef.current);
+      hideRef.current = setTimeout(() => setControlsVisible(false), 3000);
+    };
+    reveal();
+    window.addEventListener('mousemove', reveal, { passive: true });
+    window.addEventListener('touchstart', reveal, { passive: true });
+    return () => {
+      if (hideRef.current) clearTimeout(hideRef.current);
+      window.removeEventListener('mousemove', reveal);
+      window.removeEventListener('touchstart', reveal);
+    };
+  }, [focusMode]);
+
+  // Record session into history
+  const recordSession = useCallback((mins) => {
+    const key = getTodayKey();
+    setHistory((prev) => {
+      const existing = prev[key] || { minutes: 0, sessions: 0 };
+      return {
+        ...prev,
+        [key]: {
+          minutes: existing.minutes + mins,
+          sessions: existing.sessions + 1,
+        },
+      };
+    });
+  }, []);
+
+  // Mode controls
   const handleSelectMode = useCallback(
     (id) => {
       setIsRunning(false);
@@ -129,28 +255,23 @@ export default function App() {
     [customMinutes, getModeSeconds]
   );
 
-  // Skip to next mode
-  const handleSkip = useCallback(() => {
-    const nextMode = modeId === 'pomodoro' || modeId === 'custom' ? 'short' : 'pomodoro';
-    setIsRunning(false);
-    setFocusSession(false);
-    setModeId(nextMode);
-    setSecondsLeft(getModeSeconds(nextMode, customMinutes));
-  }, [modeId, customMinutes, getModeSeconds]);
-
-  // Reset timer
   const handleReset = useCallback(() => {
     setIsRunning(false);
     setSecondsLeft(getModeSeconds(modeId, customMinutes));
   }, [modeId, customMinutes, getModeSeconds]);
 
-  // Start / Pause toggle (START enters Focus Session)
+  const handleSkip = useCallback(() => {
+    const nextMode = modeId === 'short' ? 'pomodoro' : 'short';
+    setIsRunning(false);
+    setFocusMode(false);
+    setModeId(nextMode);
+    setSecondsLeft(getModeSeconds(nextMode, customMinutes));
+  }, [modeId, customMinutes, getModeSeconds]);
+
   const handleToggleStart = useCallback(() => {
     setIsRunning((prev) => {
       const next = !prev;
-      if (next) {
-        setFocusSession(true);
-      }
+      if (next) setFocusMode(true);
       return next;
     });
   }, []);
@@ -162,35 +283,65 @@ export default function App() {
       setSecondsLeft((prev) => {
         if (prev <= 1) {
           audioEngine.playAlarm(settings.alarmSound);
-          if (
-            settings.notifications &&
-            'Notification' in window &&
-            Notification.permission === 'granted'
-          ) {
+          const isBreak = modeId === 'short';
+          if (!isBreak) {
+            recordSession(Math.max(1, Math.round(totalSeconds / 60)));
+          }
+          if (settings.notifications && 'Notification' in window && Notification.permission === 'granted') {
             new Notification('FocusFlow', {
-              body:
-                modeId === 'pomodoro' || modeId === 'custom'
-                  ? 'Focus session complete! Time for a break.'
-                  : 'Break finished! Ready to focus again?',
+              body: isBreak ? 'Break finished! Ready to focus?' : 'Focus session complete! Great work.',
             });
           }
-
-          const isFocus = modeId === 'pomodoro' || modeId === 'custom';
-          const nextMode = isFocus ? 'short' : 'pomodoro';
-          const autoNext = isFocus ? settings.autoStartBreak : settings.autoStartFocus;
-
+          const nextMode = isBreak ? 'pomodoro' : 'short';
+          const autoGo = isBreak ? settings.autoStartFocus : settings.autoStartBreak;
           setModeId(nextMode);
-          setIsRunning(autoNext);
-          if (!autoNext) {
-            setFocusSession(false);
-          }
+          setIsRunning(autoGo);
+          if (!autoGo) setFocusMode(false);
           return getModeSeconds(nextMode, customMinutes);
         }
         return prev - 1;
       });
     }, 1000);
     return () => clearInterval(id);
-  }, [isRunning, modeId, settings, customMinutes, getModeSeconds]);
+  }, [isRunning, modeId, totalSeconds, settings, customMinutes, getModeSeconds, recordSession]);
+
+  // Picture-in-Picture Floating Timer
+  const pipRef = useRef(null);
+  const openPiP = async () => {
+    if ('documentPictureInPicture' in window) {
+      try {
+        if (pipRef.current && !pipRef.current.closed) {
+          pipRef.current.close();
+          pipRef.current = null;
+          return;
+        }
+        const pipWin = await window.documentPictureInPicture.requestWindow({ width: 220, height: 110 });
+        pipWin.document.body.style.cssText =
+          'margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;background:#0b0d12;color:#f8fafc;font-family:monospace;';
+        const el = pipWin.document.createElement('div');
+        el.id = 'ff-pip-time';
+        el.style.cssText = 'font-size:2.4rem;font-weight:700;letter-spacing:0.04em;';
+        el.textContent = `${String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:${String(secondsLeft % 60).padStart(2, '0')}`;
+        const label = pipWin.document.createElement('div');
+        label.style.cssText = 'font-size:0.7rem;opacity:0.65;margin-top:4px;font-family:sans-serif;text-transform:uppercase;letter-spacing:0.15em;';
+        label.textContent = modeId === 'short' ? 'Break' : 'FocusFlow';
+        pipWin.document.body.appendChild(el);
+        pipWin.document.body.appendChild(label);
+        pipRef.current = pipWin;
+      } catch {}
+    } else {
+      window.open('', 'FocusFlowTimer', 'width=240,height=120');
+    }
+  };
+
+  useEffect(() => {
+    if (pipRef.current && !pipRef.current.closed) {
+      const el = pipRef.current.document.getElementById('ff-pip-time');
+      if (el) {
+        el.textContent = `${String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:${String(secondsLeft % 60).padStart(2, '0')}`;
+      }
+    }
+  }, [secondsLeft]);
 
   // Fullscreen
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -205,9 +356,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
-    document.addEventListener('fullscreenchange', onFsChange);
-    return () => document.removeEventListener('fullscreenchange', onFsChange);
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
   }, []);
 
   // Keyboard shortcuts
@@ -222,7 +373,7 @@ export default function App() {
         e.preventDefault();
         handleReset();
       } else if (e.key === 'Escape') {
-        setFocusSession(false);
+        setFocusMode(false);
       } else if (e.key === 'f' || e.key === 'F') {
         e.preventDefault();
         toggleFullscreen();
@@ -238,6 +389,7 @@ export default function App() {
   const [musicVolume, setMusicVolume] = useState(0.45);
   const [musicShuffle, setMusicShuffle] = useState(false);
   const [musicRepeat, setMusicRepeat] = useState(true);
+  const [showPlaylist, setShowPlaylist] = useState(false);
   const [ambientState, setAmbientState] = useState({});
 
   const toggleMusic = () => {
@@ -248,6 +400,12 @@ export default function App() {
       audioEngine.startMusic(MUSIC_TRACKS[musicIndex], musicVolume);
       setMusicPlaying(true);
     }
+  };
+
+  const selectTrack = (idx) => {
+    setMusicIndex(idx);
+    audioEngine.startMusic(MUSIC_TRACKS[idx], musicVolume);
+    setMusicPlaying(true);
   };
 
   const nextTrack = () => {
@@ -291,28 +449,34 @@ export default function App() {
 
   const isLightTheme = settings.theme === 'light' || sceneId === 'minimal-white';
   const glassCard = isLightTheme
-    ? 'bg-white/65 border-slate-900/10 text-slate-900 shadow-xl shadow-slate-900/5'
-    : 'bg-black/35 border-white/12 text-slate-100 shadow-2xl shadow-black/40';
+    ? 'bg-white/68 border-slate-900/10 text-slate-900 shadow-xl shadow-slate-900/5'
+    : 'bg-black/38 border-white/12 text-slate-100 shadow-2xl shadow-black/40';
   const subtleBtn = isLightTheme
     ? 'bg-slate-900/5 border-slate-900/10 hover:bg-slate-900/10 text-slate-800'
     : 'bg-white/8 border-white/12 hover:bg-white/15 text-slate-100';
   const mutedText = isLightTheme ? 'text-slate-600' : 'text-slate-300/75';
 
-  // Timer math
+  // Formatted values
   const mins = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
   const secs = String(secondsLeft % 60).padStart(2, '0');
   const progress = totalSeconds > 0 ? (totalSeconds - secondsLeft) / totalSeconds : 0;
-
   const radius = 128;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference * (1 - progress);
 
-  const clockStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const todaySessions = history[getTodayKey()]?.sessions || 0;
+  const goalPct = Math.min(100, Math.round((todaySessions / (settings.dailyGoal || 4)) * 100));
+
+  const clockStr = now.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: settings.clockFormat === '12',
+  });
+  const dateStr = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  const greeting = getGreeting(now.getHours());
   const track = MUSIC_TRACKS[musicIndex] || MUSIC_TRACKS[0];
 
-  const handleUpdateSettings = (patch) => {
-    setSettings((prev) => ({ ...prev, ...patch }));
-  };
+  const handleUpdateSettings = (patch) => setSettings((prev) => ({ ...prev, ...patch }));
 
   return (
     <div
@@ -320,28 +484,53 @@ export default function App() {
         isLightTheme ? 'text-slate-900' : 'text-slate-100'
       }`}
     >
+      {/* Welcome Loading Animation */}
+      <AnimatePresence>
+        {booting && (
+          <motion.div
+            key="splash"
+            initial={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.45 }}
+            className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#090b10] text-slate-100"
+          >
+            <motion.div
+              initial={{ scale: 0.85, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 0.45 }}
+              className="flex flex-col items-center gap-3"
+            >
+              <BrandLogo className="w-12 h-12" />
+              <span className="text-xl font-semibold tracking-tight">FocusFlow</span>
+              <span className="text-xs text-slate-400">Preparing your calm workspace...</span>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Fullscreen Animated Background */}
       <BackgroundScene
         sceneId={sceneId}
         isLightTheme={settings.theme === 'light'}
-        blurred={focusSession}
+        blurAmount={settings.blurAmount || 0}
+        focusMode={focusMode}
+        motionMode={motionMode}
       />
 
       <AnimatePresence mode="wait">
-        {focusSession ? (
-          /* ════════════════ FOCUS SESSION VIEW ════════════════ */
+        {focusMode ? (
+          /* ════════════════ FOCUS MODE ════════════════ */
           <motion.div
             key="focus-session"
             initial={{ opacity: 0, scale: 0.94 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ duration: 0.45, ease: 'easeOut' }}
+            transition={{ duration: 0.4, ease: 'easeOut' }}
             className="fixed inset-0 z-30 flex flex-col items-center justify-center px-4"
           >
-            {/* Scaled Circular Timer */}
             <motion.div
               animate={{ scale: 1.12 }}
-              transition={{ duration: 0.6, ease: 'easeOut' }}
+              transition={{ duration: 0.55, ease: 'easeOut' }}
               className="relative w-72 h-72 sm:w-84 sm:h-84 flex items-center justify-center"
             >
               <svg className="w-full h-full -rotate-90 drop-shadow-2xl" viewBox="0 0 300 300">
@@ -349,7 +538,7 @@ export default function App() {
                   cx="150"
                   cy="150"
                   r={radius}
-                  fill="rgba(0,0,0,0.18)"
+                  fill="rgba(0,0,0,0.2)"
                   stroke={isLightTheme ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.12)'}
                   strokeWidth="7"
                 />
@@ -366,7 +555,6 @@ export default function App() {
                   style={{ transition: 'stroke-dashoffset 0.7s ease' }}
                 />
               </svg>
-
               <div className="absolute inset-0 flex flex-col items-center justify-center">
                 <span
                   className={`font-mono-clock text-6xl sm:text-7xl font-semibold tracking-tight ${
@@ -378,31 +566,37 @@ export default function App() {
               </div>
             </motion.div>
 
-            {/* ONLY Pause & Reset */}
-            <div className="flex items-center gap-4 mt-14">
+            <div
+              className={`flex items-center gap-3 mt-14 transition-opacity duration-500 ${
+                controlsVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
+              }`}
+            >
               <button
                 onClick={handleToggleStart}
-                className="flex items-center gap-2.5 px-8 py-3.5 rounded-full text-white font-semibold text-sm sm:text-base shadow-xl transition hover:scale-105 active:scale-95 cursor-pointer"
-                style={{
-                  background: 'var(--accent)',
-                  boxShadow: '0 12px 32px -8px var(--accent)',
-                }}
+                className="flex items-center gap-2.5 px-8 py-3.5 rounded-full text-white font-semibold text-sm sm:text-base shadow-xl transition hover:scale-105 cursor-pointer"
+                style={{ background: 'var(--accent)', boxShadow: '0 12px 32px -8px var(--accent)' }}
               >
                 {isRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                 <span>{isRunning ? 'Pause' : 'Resume'}</span>
               </button>
-
               <button
                 onClick={handleReset}
-                className={`flex items-center gap-2 px-6 py-3.5 rounded-full border backdrop-blur-xl font-medium text-sm sm:text-base transition hover:scale-105 active:scale-95 cursor-pointer ${subtleBtn}`}
+                className={`flex items-center gap-2 px-6 py-3.5 rounded-full border backdrop-blur-xl font-medium text-sm sm:text-base transition hover:scale-105 cursor-pointer ${subtleBtn}`}
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>Reset</span>
               </button>
             </div>
+            <p
+              className={`mt-4 text-[11px] opacity-60 transition-opacity duration-500 ${
+                controlsVisible ? 'opacity-60' : 'opacity-0'
+              }`}
+            >
+              Press ESC to exit Focus Mode
+            </p>
           </motion.div>
         ) : (
-          /* ════════════════ NORMAL WORKSPACE VIEW ════════════════ */
+          /* ════════════════ NORMAL WORKSPACE ════════════════ */
           <motion.div
             key="normal-workspace"
             initial={{ opacity: 0 }}
@@ -412,18 +606,48 @@ export default function App() {
             className="min-h-screen flex flex-col"
           >
             {/* Top Bar */}
-            <header className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-3 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <BrandLogo className="w-9 h-9" />
-                <span className="text-lg font-semibold tracking-tight">FocusFlow</span>
+            <header className="w-full max-w-[1460px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-2 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <BrandLogo className="w-9 h-9 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-base sm:text-lg font-semibold tracking-tight leading-none">
+                    FocusFlow
+                  </div>
+                  <div className={`text-[11px] truncate mt-0.5 ${mutedText}`}>
+                    {greeting} · {dateStr}
+                  </div>
+                </div>
               </div>
 
-              <div className="flex items-center gap-2 sm:gap-2.5">
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <div
                   className={`hidden sm:flex items-center px-3.5 py-2 rounded-full border backdrop-blur-xl font-mono-clock text-xs sm:text-sm font-medium ${glassCard}`}
                 >
                   {clockStr}
                 </div>
+
+                {installPrompt && (
+                  <button
+                    onClick={async () => {
+                      installPrompt.prompt();
+                      setInstallPrompt(null);
+                    }}
+                    className={`hidden md:flex items-center gap-1.5 px-3 py-2 rounded-full border backdrop-blur-xl text-xs font-medium transition hover:scale-105 cursor-pointer ${subtleBtn}`}
+                    title="Install FocusFlow App"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Install</span>
+                  </button>
+                )}
+
+                <button
+                  onClick={openPiP}
+                  className={`p-2.5 rounded-full border backdrop-blur-xl transition hover:scale-105 cursor-pointer ${subtleBtn}`}
+                  title="Floating Mini Timer (PiP)"
+                  aria-label="Picture-in-Picture Timer"
+                >
+                  <PictureInPicture2 className="w-4 h-4" />
+                </button>
 
                 <button
                   onClick={() =>
@@ -433,11 +657,7 @@ export default function App() {
                   title="Toggle Theme"
                   aria-label="Toggle Theme"
                 >
-                  {settings.theme === 'dark' ? (
-                    <Sun className="w-4 h-4" />
-                  ) : (
-                    <Moon className="w-4 h-4" />
-                  )}
+                  {settings.theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
                 </button>
 
                 <button
@@ -446,11 +666,7 @@ export default function App() {
                   title="Fullscreen (F)"
                   aria-label="Fullscreen"
                 >
-                  {isFullscreen ? (
-                    <Minimize2 className="w-4 h-4" />
-                  ) : (
-                    <Maximize2 className="w-4 h-4" />
-                  )}
+                  {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
                 </button>
 
                 <button
@@ -464,37 +680,74 @@ export default function App() {
               </div>
             </header>
 
-            {/* Main 3-Column Vertically Centered Section */}
-            <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-              {/* LEFT SIDE PANEL: Music + Ambient Sounds + Volume */}
+            {/* Main 3-Column Section */}
+            <main className="flex-1 w-full max-w-[1460px] mx-auto px-4 sm:px-6 lg:px-8 py-4 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+              {/* LEFT SIDE PANEL: Music + Ambient Sounds */}
               <motion.aside
                 initial={{ opacity: 0, x: -16 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.45 }}
                 className="lg:col-span-3 order-2 lg:order-1 space-y-4"
               >
-                {/* Music Card */}
+                {/* Music Player */}
                 <div className={`rounded-3xl border backdrop-blur-2xl p-4 ${glassCard}`}>
-                  <div className="flex items-center gap-2.5 mb-3">
-                    <div
-                      className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-                      style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                        style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+                      >
+                        <Music className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold truncate">{track.title}</div>
+                        <div className={`text-[11px] truncate ${mutedText}`}>{track.artist}</div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setShowPlaylist((s) => !s)}
+                      className="text-[10px] px-2 py-1 rounded-lg bg-white/8 hover:bg-white/15 transition cursor-pointer shrink-0"
                     >
-                      <Music className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-sm font-semibold truncate">{track.title}</div>
-                      <div className={`text-[11px] truncate ${mutedText}`}>{track.artist}</div>
-                    </div>
+                      {showPlaylist ? 'Hide' : 'Playlist'}
+                    </button>
                   </div>
+
+                  {showPlaylist && (
+                    <div className="mb-3 space-y-1 max-h-36 overflow-y-auto pr-1">
+                      {MUSIC_TRACKS.map((t, idx) => {
+                        const isFav = favMusic.includes(t.id);
+                        return (
+                          <div key={t.id} className="flex items-center gap-1">
+                            <button
+                              onClick={() => selectTrack(idx)}
+                              className={`flex-1 text-left px-2.5 py-1.5 rounded-lg text-[11px] truncate transition cursor-pointer ${
+                                idx === musicIndex
+                                  ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-medium'
+                                  : 'hover:bg-white/10 opacity-80'
+                              }`}
+                            >
+                              {t.title}
+                            </button>
+                            <button
+                              onClick={() => toggleFav(setFavMusic, t.id)}
+                              className={`p-1 rounded-lg transition cursor-pointer ${
+                                isFav ? 'text-rose-400' : 'opacity-35 hover:opacity-80'
+                              }`}
+                              aria-label="Favorite track"
+                            >
+                              <Heart className="w-3 h-3" fill={isFav ? 'currentColor' : 'none'} />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
 
                   <div className="flex items-center justify-between gap-1 mb-3">
                     <button
                       onClick={() => setMusicShuffle((s) => !s)}
                       className={`p-1.5 rounded-lg transition cursor-pointer ${
-                        musicShuffle
-                          ? 'text-[var(--accent)] bg-[var(--accent-soft)]'
-                          : 'opacity-60 hover:opacity-100'
+                        musicShuffle ? 'text-[var(--accent)] bg-[var(--accent-soft)]' : 'opacity-60 hover:opacity-100'
                       }`}
                       title="Shuffle"
                     >
@@ -525,9 +778,7 @@ export default function App() {
                     <button
                       onClick={() => setMusicRepeat((r) => !r)}
                       className={`p-1.5 rounded-lg transition cursor-pointer ${
-                        musicRepeat
-                          ? 'text-[var(--accent)] bg-[var(--accent-soft)]'
-                          : 'opacity-60 hover:opacity-100'
+                        musicRepeat ? 'text-[var(--accent)] bg-[var(--accent-soft)]' : 'opacity-60 hover:opacity-100'
                       }`}
                       title="Repeat"
                     >
@@ -550,17 +801,31 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Ambient Sounds Card */}
+                {/* Ambient Sounds */}
                 <div className={`rounded-3xl border backdrop-blur-2xl p-4 ${glassCard}`}>
-                  <div className="text-xs font-semibold uppercase tracking-wider mb-3 opacity-75">
-                    Ambient Sounds
+                  <div className="flex items-center justify-between mb-3">
+                    <span className="text-xs font-semibold uppercase tracking-wider opacity-75">
+                      Ambient Sounds
+                    </span>
+                    <button
+                      onClick={() => setSoundFavOnly((f) => !f)}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] border transition cursor-pointer ${
+                        soundFavOnly
+                          ? 'border-rose-400/40 bg-rose-500/20 text-rose-300'
+                          : 'border-white/10 opacity-60 hover:opacity-100'
+                      }`}
+                    >
+                      <Heart className="w-2.5 h-2.5" fill={soundFavOnly ? 'currentColor' : 'none'} />
+                      <span>Fav</span>
+                    </button>
                   </div>
-                  <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
-                    {AMBIENT_SOUNDS.map((sound) => {
+                  <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                    {AMBIENT_SOUNDS.filter((s) => !soundFavOnly || favSounds.includes(s.id)).map((sound) => {
                       const Icon = SOUND_ICONS[sound.icon] || Radio;
                       const st = ambientState[sound.id] || { active: false, volume: 0.5 };
+                      const isFav = favSounds.includes(sound.id);
                       return (
-                        <div key={sound.id} className="flex items-center gap-2.5">
+                        <div key={sound.id} className="flex items-center gap-1.5">
                           <button
                             onClick={() => toggleAmbient(sound.id)}
                             className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition cursor-pointer ${
@@ -571,7 +836,7 @@ export default function App() {
                           >
                             <Icon className="w-3.5 h-3.5" />
                           </button>
-                          <span className="text-xs font-medium w-20 truncate">{sound.name}</span>
+                          <span className="text-[11px] font-medium w-22 truncate">{sound.name}</span>
                           <input
                             type="range"
                             min="0"
@@ -582,6 +847,15 @@ export default function App() {
                             className="focus-slider flex-1"
                             aria-label={`${sound.name} volume`}
                           />
+                          <button
+                            onClick={() => toggleFav(setFavSounds, sound.id)}
+                            className={`p-0.5 transition cursor-pointer shrink-0 ${
+                              isFav ? 'text-rose-400' : 'opacity-30 hover:opacity-80'
+                            }`}
+                            aria-label={`Favorite ${sound.name}`}
+                          >
+                            <Heart className="w-3 h-3" fill={isFav ? 'currentColor' : 'none'} />
+                          </button>
                         </div>
                       );
                     })}
@@ -589,27 +863,33 @@ export default function App() {
                 </div>
               </motion.aside>
 
-              {/* CENTER: Large Circular Pomodoro Timer */}
+              {/* CENTER: Quote + Timer + Goal Progress */}
               <motion.section
                 initial={{ opacity: 0, scale: 0.96 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ duration: 0.5 }}
-                className="lg:col-span-6 order-1 lg:order-2 flex flex-col items-center justify-center py-4"
+                className="lg:col-span-6 order-1 lg:order-2 flex flex-col items-center justify-center py-2"
               >
+                {/* Daily Motivational Quote */}
+                <p className={`font-serif-display italic text-lg sm:text-xl text-center mb-4 max-w-md opacity-90`}>
+                  “{quote.text}”
+                </p>
+
                 {/* Mode Pills */}
-                <div className="flex flex-wrap items-center justify-center gap-2 mb-6">
+                <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mb-5">
                   {TIMER_MODES.map((m) => {
                     const active = modeId === m.id;
                     return (
                       <button
                         key={m.id}
                         onClick={() => handleSelectMode(m.id)}
-                        className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium border backdrop-blur-xl transition hover:scale-[1.03] cursor-pointer ${
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-medium border backdrop-blur-xl transition hover:scale-[1.03] cursor-pointer ${
                           active ? 'text-white border-transparent shadow-lg' : subtleBtn
                         }`}
                         style={active ? { background: 'var(--accent)' } : undefined}
                       >
                         {m.label}
+                        <span className="opacity-70 ml-1 text-[10px]">{m.sub}</span>
                       </button>
                     );
                   })}
@@ -617,7 +897,7 @@ export default function App() {
 
                 {/* Custom Timer Input */}
                 {modeId === 'custom' && (
-                  <div className={`flex items-center gap-2.5 mb-5 px-4 py-2 rounded-full border backdrop-blur-xl text-xs ${glassCard}`}>
+                  <div className={`flex items-center gap-2.5 mb-4 px-4 py-1.5 rounded-full border backdrop-blur-xl text-xs ${glassCard}`}>
                     <span className={mutedText}>Minutes</span>
                     <input
                       type="number"
@@ -629,13 +909,13 @@ export default function App() {
                         setCustomMinutes(val);
                         if (!isRunning) setSecondsLeft(val * 60);
                       }}
-                      className="w-14 px-2 py-1 rounded-lg bg-black/20 border border-white/15 text-center font-mono-clock outline-none"
+                      className="w-14 px-2 py-0.5 rounded-lg bg-black/20 border border-white/15 text-center font-mono-clock outline-none"
                     />
                   </div>
                 )}
 
-                {/* Large Circular Progress Timer */}
-                <div className="relative w-72 h-72 sm:w-84 sm:h-84 flex items-center justify-center my-1">
+                {/* Large Circular Progress Ring */}
+                <div className="relative w-72 h-72 sm:w-80 sm:h-80 flex items-center justify-center">
                   <svg className="w-full h-full -rotate-90 drop-shadow-2xl" viewBox="0 0 300 300">
                     <circle
                       cx="150"
@@ -664,11 +944,7 @@ export default function App() {
                       className="text-[11px] uppercase tracking-[0.22em] font-semibold mb-2 px-3 py-0.5 rounded-full"
                       style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
                     >
-                      {modeId === 'short'
-                        ? 'Short Break'
-                        : modeId === 'long'
-                        ? 'Long Break'
-                        : 'Focus'}
+                      {modeId === 'short' ? 'Break' : modeId === 'deep' ? 'Deep Work' : 'Focus'}
                     </span>
                     <div className="font-mono-clock text-6xl sm:text-7xl font-semibold tracking-tight leading-none">
                       {mins}:{secs}
@@ -676,12 +952,12 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Controls: Start / Pause, Reset, Skip */}
-                <div className="flex flex-wrap items-center justify-center gap-3 mt-8">
+                {/* Start / Pause, Reset, Skip */}
+                <div className="flex flex-wrap items-center justify-center gap-3 mt-7">
                   <button
                     onClick={handleReset}
                     title="Reset (R)"
-                    className={`flex items-center gap-2 px-5 py-3 rounded-full border backdrop-blur-xl text-sm font-medium transition hover:scale-105 active:scale-95 cursor-pointer ${subtleBtn}`}
+                    className={`flex items-center gap-2 px-5 py-3 rounded-full border backdrop-blur-xl text-sm font-medium transition hover:scale-105 cursor-pointer ${subtleBtn}`}
                   >
                     <RotateCcw className="w-4 h-4" />
                     <span>Reset</span>
@@ -690,11 +966,8 @@ export default function App() {
                   <button
                     onClick={handleToggleStart}
                     title="Start / Pause (Space)"
-                    className="flex items-center gap-2.5 px-9 py-3.5 rounded-full text-white font-semibold text-sm sm:text-base shadow-xl transition hover:scale-105 active:scale-95 cursor-pointer"
-                    style={{
-                      background: 'var(--accent)',
-                      boxShadow: '0 14px 36px -10px var(--accent)',
-                    }}
+                    className="flex items-center gap-2.5 px-9 py-3.5 rounded-full text-white font-semibold text-sm sm:text-base shadow-xl transition hover:scale-105 cursor-pointer"
+                    style={{ background: 'var(--accent)', boxShadow: '0 14px 36px -10px var(--accent)' }}
                   >
                     {isRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                     <span>{isRunning ? 'Pause' : 'Start'}</span>
@@ -702,16 +975,32 @@ export default function App() {
 
                   <button
                     onClick={handleSkip}
-                    title="Skip to next phase"
-                    className={`flex items-center gap-2 px-5 py-3 rounded-full border backdrop-blur-xl text-sm font-medium transition hover:scale-105 active:scale-95 cursor-pointer ${subtleBtn}`}
+                    title="Skip"
+                    className={`flex items-center gap-2 px-5 py-3 rounded-full border backdrop-blur-xl text-sm font-medium transition hover:scale-105 cursor-pointer ${subtleBtn}`}
                   >
                     <span>Skip</span>
                     <SkipForward className="w-4 h-4" />
                   </button>
                 </div>
+
+                {/* Today's Focus Goal Bar */}
+                <div className={`mt-6 w-64 px-4 py-2.5 rounded-2xl border backdrop-blur-xl ${glassCard}`}>
+                  <div className="flex items-center justify-between text-[11px] mb-1.5">
+                    <span className="opacity-75">Today’s Goal</span>
+                    <span className="font-mono-clock font-semibold">
+                      {todaySessions} / {settings.dailyGoal || 4} sessions
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{ width: `${goalPct}%`, background: 'var(--accent)' }}
+                    />
+                  </div>
+                </div>
               </motion.section>
 
-              {/* RIGHT SIDE PANEL: Background Selector */}
+              {/* RIGHT SIDE PANEL: Tabbed Scenes / Tasks / Notes / Stats */}
               <motion.aside
                 initial={{ opacity: 0, x: 16 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -719,31 +1008,126 @@ export default function App() {
                 className="lg:col-span-3 order-3"
               >
                 <div className={`rounded-3xl border backdrop-blur-2xl p-4 ${glassCard}`}>
-                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider mb-3 opacity-75">
-                    <ImageIcon className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-                    <span>Backgrounds</span>
-                  </div>
-                  <div className="grid grid-cols-2 lg:grid-cols-1 gap-2 max-h-[26rem] overflow-y-auto pr-1">
-                    {SCENES.map((s) => {
-                      const active = sceneId === s.id;
+                  {/* Tab Switcher */}
+                  <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-black/20 mb-3.5">
+                    {[
+                      { id: 'scenes', icon: ImageIcon, label: 'Scenes' },
+                      { id: 'tasks', icon: ListChecks, label: 'Tasks' },
+                      { id: 'notes', icon: FileText, label: 'Notes' },
+                      { id: 'stats', icon: BarChart3, label: 'Stats' },
+                    ].map((tab) => {
+                      const Icon = tab.icon;
+                      const active = rightTab === tab.id;
                       return (
                         <button
-                          key={s.id}
-                          onClick={() => setSceneId(s.id)}
-                          className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl border text-left text-xs font-medium transition hover:scale-[1.01] cursor-pointer ${
-                            active
-                              ? 'border-[var(--accent)] bg-[var(--accent-soft)] shadow-sm'
-                              : subtleBtn
+                          key={tab.id}
+                          onClick={() => setRightTab(tab.id)}
+                          className={`flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-medium transition cursor-pointer ${
+                            active ? 'text-white shadow-sm' : 'opacity-60 hover:opacity-100'
                           }`}
+                          style={active ? { background: 'var(--accent)' } : undefined}
                         >
-                          <span className="truncate">{s.name}</span>
-                          <span className={`hidden sm:inline text-[10px] opacity-60 ml-2 shrink-0`}>
-                            {s.tag}
-                          </span>
+                          <Icon className="w-3.5 h-3.5" />
+                          <span>{tab.label}</span>
                         </button>
                       );
                     })}
                   </div>
+
+                  {rightTab === 'scenes' && (
+                    <div className="space-y-2.5">
+                      {/* Background Motion Mode */}
+                      <div className="flex items-center gap-1 p-1 rounded-xl bg-black/20">
+                        {['static', 'animated', 'parallax'].map((m) => (
+                          <button
+                            key={m}
+                            onClick={() => setMotionMode(m)}
+                            className={`flex-1 py-1 rounded-lg text-[10px] font-medium capitalize transition cursor-pointer ${
+                              motionMode === m
+                                ? 'bg-white/20 text-white shadow-sm'
+                                : 'opacity-55 hover:opacity-90'
+                            }`}
+                          >
+                            {m}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Category Filter Pills */}
+                      <div className="flex flex-wrap gap-1">
+                        {SCENE_CATEGORIES.map((cat) => (
+                          <button
+                            key={cat}
+                            onClick={() => setSceneCategory(cat)}
+                            className={`px-2 py-0.5 rounded-full text-[10px] border transition cursor-pointer ${
+                              sceneCategory === cat
+                                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                                : 'border-white/10 opacity-65 hover:opacity-100'
+                            }`}
+                          >
+                            {cat}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Scenes List (48 themes) */}
+                      <div className="grid grid-cols-1 gap-1.5 max-h-[19rem] overflow-y-auto pr-1">
+                        {SCENES.filter((s) =>
+                          sceneCategory === 'All'
+                            ? true
+                            : sceneCategory === 'Favorites'
+                            ? favScenes.includes(s.id)
+                            : s.category === sceneCategory
+                        ).map((s) => {
+                          const active = sceneId === s.id;
+                          const isFav = favScenes.includes(s.id);
+                          return (
+                            <div key={s.id} className="flex items-center gap-1">
+                              <button
+                                onClick={() => setSceneId(s.id)}
+                                className={`flex-1 flex items-center justify-between px-3 py-1.5 rounded-xl border text-left text-xs font-medium transition cursor-pointer min-w-0 ${
+                                  active
+                                    ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                                    : subtleBtn
+                                }`}
+                              >
+                                <span className="truncate">{s.name}</span>
+                                <span className="hidden sm:inline text-[9px] opacity-55 ml-2 shrink-0">
+                                  {s.tag}
+                                </span>
+                              </button>
+                              <button
+                                onClick={() => toggleFav(setFavScenes, s.id)}
+                                className={`p-1.5 rounded-xl transition cursor-pointer shrink-0 ${
+                                  isFav ? 'text-rose-400' : 'opacity-30 hover:opacity-85'
+                                }`}
+                                aria-label={`Favorite ${s.name}`}
+                              >
+                                <Heart className="w-3.5 h-3.5" fill={isFav ? 'currentColor' : 'none'} />
+                              </button>
+                            </div>
+                          );
+                        })}
+                        {sceneCategory === 'Favorites' && favScenes.length === 0 && (
+                          <p className="text-[11px] opacity-55 text-center py-6">
+                            Tap the heart icon on any theme to save it here.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {rightTab === 'tasks' && (
+                    <TodoPanel todos={todos} setTodos={setTodos} isLightTheme={isLightTheme} />
+                  )}
+
+                  {rightTab === 'notes' && (
+                    <NotesPanel notes={notes} setNotes={setNotes} isLightTheme={isLightTheme} />
+                  )}
+
+                  {rightTab === 'stats' && (
+                    <StatsPanel history={history} isLightTheme={isLightTheme} />
+                  )}
                 </div>
               </motion.aside>
             </main>

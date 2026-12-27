@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Sun, Moon, Bell, Volume2 } from 'lucide-react';
-import { ACCENT_COLORS, ALARM_SOUNDS, SCENES } from '../data/constants';
+import { X, Sun, Moon, Bell, Volume2, Type, Clock, Target, Sparkles } from 'lucide-react';
+import { ACCENT_COLORS, ALARM_SOUNDS, FONT_OPTIONS, SCENES } from '../data/constants';
 import { audioEngine } from '../utils/audioEngine';
 
 export default function SettingsModal({ open, onClose, settings, onUpdateSettings, sceneId, onSelectScene }) {
@@ -22,13 +22,13 @@ export default function SettingsModal({ open, onClose, settings, onUpdateSetting
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 12 }}
             onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-md rounded-3xl border p-6 shadow-2xl ${
+            className={`w-full max-w-md max-h-[88vh] overflow-y-auto rounded-3xl border p-6 shadow-2xl ${
               isLight
                 ? 'bg-white border-slate-200 text-slate-900'
-                : 'bg-[#12151f] border-white/10 text-slate-100'
+                : 'bg-[#11141d] border-white/10 text-slate-100'
             }`}
           >
-            <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center justify-between mb-5">
               <h2 className="text-lg font-semibold">Workspace Settings</h2>
               <button
                 onClick={onClose}
@@ -39,7 +39,7 @@ export default function SettingsModal({ open, onClose, settings, onUpdateSetting
               </button>
             </div>
 
-            <div className="space-y-5 text-sm">
+            <div className="space-y-4 text-sm">
               {/* Theme */}
               <div className="flex items-center justify-between">
                 <span>Appearance</span>
@@ -65,7 +65,7 @@ export default function SettingsModal({ open, onClose, settings, onUpdateSetting
 
               {/* Accent Color */}
               <div>
-                <div className="mb-2.5">Accent Color</div>
+                <div className="mb-2">Accent Color</div>
                 <div className="flex items-center gap-2.5">
                   {ACCENT_COLORS.map((c) => (
                     <button
@@ -81,13 +81,57 @@ export default function SettingsModal({ open, onClose, settings, onUpdateSetting
                 </div>
               </div>
 
+              {/* Font Selection */}
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-2">
+                  <Type className="w-4 h-4 opacity-70" /> Font
+                </span>
+                <select
+                  value={settings.fontId || 'jakarta'}
+                  onChange={(e) => onUpdateSettings({ fontId: e.target.value })}
+                  className={`px-3 py-1.5 rounded-xl border text-xs outline-none cursor-pointer ${
+                    isLight ? 'bg-slate-100 border-slate-200' : 'bg-white/5 border-white/15'
+                  }`}
+                >
+                  {FONT_OPTIONS.map((f) => (
+                    <option key={f.id} value={f.id} className="text-slate-900">
+                      {f.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Clock Format */}
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-2">
+                  <Clock className="w-4 h-4 opacity-70" /> Clock Format
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {['12', '24'].map((fmt) => (
+                    <button
+                      key={fmt}
+                      onClick={() => onUpdateSettings({ clockFormat: fmt })}
+                      className={`px-3 py-1 rounded-xl border text-xs font-medium cursor-pointer ${
+                        (settings.clockFormat || '24') === fmt
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                          : isLight
+                          ? 'border-slate-200'
+                          : 'border-white/10'
+                      }`}
+                    >
+                      {fmt}h
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {/* Background Scene */}
               <div className="flex items-center justify-between">
                 <span>Background</span>
                 <select
                   value={sceneId}
                   onChange={(e) => onSelectScene(e.target.value)}
-                  className={`px-3 py-1.5 rounded-xl border text-xs outline-none cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-xl border text-xs outline-none cursor-pointer max-w-[180px] ${
                     isLight ? 'bg-slate-100 border-slate-200' : 'bg-white/5 border-white/15'
                   }`}
                 >
@@ -97,6 +141,44 @@ export default function SettingsModal({ open, onClose, settings, onUpdateSetting
                     </option>
                   ))}
                 </select>
+              </div>
+
+              {/* Background Blur */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 opacity-70" /> Background Blur
+                  </span>
+                  <span className="text-xs opacity-70 font-mono">{settings.blurAmount || 0}px</span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="16"
+                  step="1"
+                  value={settings.blurAmount || 0}
+                  onChange={(e) => onUpdateSettings({ blurAmount: Number(e.target.value) })}
+                  className="focus-slider w-full"
+                />
+              </div>
+
+              {/* Daily Focus Goal */}
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-2">
+                  <Target className="w-4 h-4 opacity-70" /> Daily Goal (sessions)
+                </span>
+                <input
+                  type="number"
+                  min="1"
+                  max="20"
+                  value={settings.dailyGoal || 4}
+                  onChange={(e) =>
+                    onUpdateSettings({ dailyGoal: Math.max(1, Math.min(20, Number(e.target.value) || 4)) })
+                  }
+                  className={`w-16 px-2.5 py-1 rounded-xl border text-xs text-center font-mono outline-none ${
+                    isLight ? 'bg-slate-100 border-slate-200' : 'bg-white/5 border-white/15'
+                  }`}
+                />
               </div>
 
               {/* Alarm Sound */}
@@ -123,7 +205,7 @@ export default function SettingsModal({ open, onClose, settings, onUpdateSetting
               </div>
 
               {/* Notifications */}
-              <label className="flex items-center justify-between cursor-pointer">
+              <label className="flex items-center justify-between cursor-pointer pt-1">
                 <span className="flex items-center gap-2">
                   <Bell className="w-4 h-4 opacity-70" /> Browser Notifications
                 </span>
@@ -141,9 +223,8 @@ export default function SettingsModal({ open, onClose, settings, onUpdateSetting
                 />
               </label>
 
-              {/* Auto Start Break */}
               <label className="flex items-center justify-between cursor-pointer">
-                <span>Auto-start Break</span>
+                <span>Auto Break</span>
                 <input
                   type="checkbox"
                   checked={settings.autoStartBreak}
@@ -152,9 +233,8 @@ export default function SettingsModal({ open, onClose, settings, onUpdateSetting
                 />
               </label>
 
-              {/* Auto Start Focus */}
               <label className="flex items-center justify-between cursor-pointer">
-                <span>Auto-start Focus</span>
+                <span>Auto Next Session</span>
                 <input
                   type="checkbox"
                   checked={settings.autoStartFocus}
