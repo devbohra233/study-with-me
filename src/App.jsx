@@ -1312,15 +1312,13 @@ export default function App() {
         invoices={invoices}
       />
 
-      {/* Persistent Floating Music Search Mini-Player */}
-      {!showLanding && !showPricing && (
-        <FloatingMusicPlayer
-          isOpen={musicSearchOpen}
-          onClose={() => setMusicSearchOpen(false)}
-          onToggleOpen={() => setMusicSearchOpen((o) => !o)}
-          focusMode={focusMode}
-        />
-      )}
+      {/* Persistent Floating Music Search Mini-Player (always mounted so playback never stops) */}
+      <FloatingMusicPlayer
+        isOpen={musicSearchOpen}
+        onClose={() => setMusicSearchOpen(false)}
+        onToggleOpen={() => setMusicSearchOpen((o) => !o)}
+        focusMode={focusMode}
+      />
     </div>
   );
 }

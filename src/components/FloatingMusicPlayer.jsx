@@ -1,12 +1,15 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Search,
   Play,
   Pause,
+  Square,
   SkipBack,
   SkipForward,
   Volume2,
+  Repeat,
+  Shuffle,
   Heart,
   ListMusic,
   History,
@@ -15,6 +18,8 @@ import {
   ChevronDown,
   Plus,
   Music2,
+  Eye,
+  Calendar,
 } from 'lucide-react';
 import { YT_CURATED_CATALOG, extractYouTubeId, formatIsoDuration } from '../data/youtubeCatalog';
 import { MUSIC_TRACKS } from '../data/constants';
@@ -46,55 +51,153 @@ function loadLS(key, fallback) {
   }
 }
 
+function formatViews(count) {
+  const n = Number(count);
+  if (!n || Number.isNaN(n)) return '—';
+  if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(1)}B views`;
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M views`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K views`;
+  return `${n} views`;
+}
+
+function formatPubDate(iso) {
+  if (!iso) return '—';
+  try {
+    return new Date(iso).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
+  } catch {
+    return '—';
+  }
+}
+
+const SEARCH_TYPES = [
+  { id: 'song', label: 'Songs' },
+  { id: 'artist', label: 'Artists' },
+  { id: 'playlist', label: 'Playlists' },
+  { id: 'album', label: 'Albums' },
+];
+
 export default function FloatingMusicPlayer({ isOpen, onClose, onToggleOpen, focusMode }) {
-  const [tab, setTab] = useState('search'); // 'search' | 'queue' | 'recent' | 'favorites' | 'library'
+  const [tab, setTab] = useState('search'); // 'search' | 'library' | 'queue' | 'recent' | 'favorites'
+  const [searchType, setSearchType] = useState('song');
   const [query, setQuery] = useState('');
   const [results, setResults] = useState(YT_CURATED_CATALOG);
   const [searching, setSearching] = useState(false);
-  const [searchNote, setSearchNote] = useState('');
+  const [searchError, setSearchError] = useState('');
 
-  const [queue, setQueue] = useState(() => loadLS('ff_yt_queue', [YT_CURATED_CATALOG[0]]));
+  // Persisted state in Local Storage
+  const [searchHistory, setSearchHistory] = useState(() => loadLS('ff_yt_search_history', []));
+  const [queue, setQueue] = useState(() => loadLS('ff_yt_queue', []));
   const [currentTrack, setCurrentTrack] = useState(() => loadLS('ff_yt_current', null));
   const [recent, setRecent] = useState(() => loadLS('ff_yt_recent', []));
-  const [favorites, setFavorites] = useState(() => loadLS('ff_yt_favs', []));
+  const [favSongs, setFavSongs] = useState(() => loadLS('ff_yt_fav_songs', []));
+  const [favArtists, setFavArtists] = useState(() => loadLS('ff_yt_fav_artists', []));
+  const [favPlaylists, setFavPlaylists] = useState(() => loadLS('ff_yt_fav_playlists', []));
+
   const [isPlaying, setIsPlaying] = useState(false);
   const [volume, setVolume] = useState(() => loadLS('ff_yt_vol', 60));
+  const [repeat, setRepeat] = useState(false);
+  const [shuffle, setShuffle] = useState(false);
   const [showVideo, setShowVideo] = useState(false);
+  const [hasPlayedOnce, setHasPlayedOnce] = useState(false);
 
   const playerRef = useRef(null);
   const containerRef = useRef(null);
+  const handleNextRef = useRef(() => {});
 
+  useEffect(() => localStorage.setItem('ff_yt_search_history', JSON.stringify(searchHistory)), [searchHistory]);
   useEffect(() => localStorage.setItem('ff_yt_queue', JSON.stringify(queue)), [queue]);
   useEffect(() => localStorage.setItem('ff_yt_recent', JSON.stringify(recent)), [recent]);
-  useEffect(() => localStorage.setItem('ff_yt_favs', JSON.stringify(favorites)), [favorites]);
+  useEffect(() => localStorage.setItem('ff_yt_fav_songs', JSON.stringify(favSongs)), [favSongs]);
+  useEffect(() => localStorage.setItem('ff_yt_fav_artists', JSON.stringify(favArtists)), [favArtists]);
+  useEffect(() => localStorage.setItem('ff_yt_fav_playlists', JSON.stringify(favPlaylists)), [favPlaylists]);
   useEffect(() => localStorage.setItem('ff_yt_vol', JSON.stringify(volume)), [volume]);
   useEffect(() => {
     if (currentTrack) localStorage.setItem('ff_yt_current', JSON.stringify(currentTrack));
   }, [currentTrack]);
 
-  // Initialize official YouTube IFrame Player API when a YouTube track is selected
+  const playTrack = useCallback(
+    (track) => {
+      if (track.itemType === 'artist') {
+        // Save/search artist's songs instead of embedding a channel directly
+        setQuery(track.title);
+        setSearchType('song');
+        return;
+      }
+
+      setHasPlayedOnce(true);
+
+      if (track.source === 'builtin') {
+        try {
+          playerRef.current?.pauseVideo?.();
+        } catch {}
+        const found = MUSIC_TRACKS.find((t) => t.id === track.id) || MUSIC_TRACKS[0];
+        audioEngine.startMusic(found, volume / 100);
+        setCurrentTrack(track);
+        setIsPlaying(true);
+      } else {
+        audioEngine.stopMusic();
+        setCurrentTrack(track);
+        setIsPlaying(true);
+      }
+
+      setRecent((prev) => [track, ...prev.filter((x) => x.id !== track.id)].slice(0, 20));
+      setQueue((prev) => (prev.some((x) => x.id === track.id) ? prev : [...prev, track]));
+    },
+    [volume]
+  );
+
+  const handleNext = useCallback(() => {
+    if (queue.length === 0) return;
+    if (repeat && currentTrack) {
+      if (currentTrack.source === 'youtube' && playerRef.current?.seekTo) {
+        playerRef.current.seekTo(0);
+        playerRef.current.playVideo?.();
+      }
+      return;
+    }
+    const idx = queue.findIndex((t) => t.id === currentTrack?.id);
+    const nextIdx = shuffle
+      ? Math.floor(Math.random() * queue.length)
+      : (idx + 1) % queue.length;
+    const next = queue[nextIdx];
+    if (next) playTrack(next);
+  }, [queue, repeat, shuffle, currentTrack, playTrack]);
+
   useEffect(() => {
-    if (!currentTrack || currentTrack.source !== 'youtube') return;
+    handleNextRef.current = handleNext;
+  }, [handleNext]);
+
+  // Lazy load official YouTube IFrame Player API only AFTER first YouTube play
+  useEffect(() => {
+    if (!hasPlayedOnce || !currentTrack || currentTrack.source !== 'youtube') return;
     let active = true;
     loadYouTubeAPI().then((YT) => {
       if (!active || !containerRef.current) return;
+      const isPlaylist = currentTrack.itemType === 'playlist';
+
       if (playerRef.current) {
         try {
-          playerRef.current.loadVideoById(currentTrack.id);
+          if (isPlaylist) {
+            playerRef.current.loadPlaylist({ list: currentTrack.id, listType: 'playlist' });
+          } else {
+            playerRef.current.loadVideoById(currentTrack.id);
+          }
           playerRef.current.setVolume(volume);
           playerRef.current.playVideo();
           return;
         } catch {}
       }
+
       playerRef.current = new YT.Player(containerRef.current, {
-        height: '160',
+        height: '165',
         width: '100%',
-        videoId: currentTrack.id,
+        videoId: isPlaylist ? undefined : currentTrack.id,
         playerVars: {
           autoplay: 1,
           controls: 1,
           modestbranding: 1,
           rel: 0,
+          ...(isPlaylist ? { listType: 'playlist', list: currentTrack.id } : {}),
         },
         events: {
           onReady: (e) => {
@@ -105,7 +208,7 @@ export default function FloatingMusicPlayer({ isOpen, onClose, onToggleOpen, foc
           onStateChange: (e) => {
             if (e.data === YT.PlayerState.PLAYING) setIsPlaying(true);
             else if (e.data === YT.PlayerState.PAUSED) setIsPlaying(false);
-            else if (e.data === YT.PlayerState.ENDED) handleNext();
+            else if (e.data === YT.PlayerState.ENDED) handleNextRef.current();
           },
         },
       });
@@ -113,9 +216,10 @@ export default function FloatingMusicPlayer({ isOpen, onClose, onToggleOpen, foc
     return () => {
       active = false;
     };
-  }, [currentTrack?.id, currentTrack?.source]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasPlayedOnce, currentTrack?.id, currentTrack?.source, currentTrack?.itemType]);
 
-  // Sync volume
+  // Volume sync
   useEffect(() => {
     if (currentTrack?.source === 'youtube' && playerRef.current?.setVolume) {
       try {
@@ -126,30 +230,12 @@ export default function FloatingMusicPlayer({ isOpen, onClose, onToggleOpen, foc
     }
   }, [volume, currentTrack?.source]);
 
-  const playTrack = (track) => {
-    if (track.source === 'builtin') {
-      try {
-        playerRef.current?.pauseVideo?.();
-      } catch {}
-      const found = MUSIC_TRACKS.find((t) => t.id === track.id) || MUSIC_TRACKS[0];
-      audioEngine.startMusic(found, volume / 100);
-      setCurrentTrack(track);
-      setIsPlaying(true);
-    } else {
-      audioEngine.stopMusic();
-      setCurrentTrack(track);
-      setIsPlaying(true);
-    }
-
-    setRecent((prev) => [track, ...prev.filter((x) => x.id !== track.id)].slice(0, 15));
-    setQueue((prev) => (prev.some((x) => x.id === track.id) ? prev : [...prev, track]));
-  };
-
   const togglePlay = () => {
     if (!currentTrack) {
       playTrack(YT_CURATED_CATALOG[0]);
       return;
     }
+    setHasPlayedOnce(true);
     if (currentTrack.source === 'builtin') {
       if (isPlaying) {
         audioEngine.stopMusic();
@@ -172,11 +258,12 @@ export default function FloatingMusicPlayer({ isOpen, onClose, onToggleOpen, foc
     }
   };
 
-  const handleNext = () => {
-    if (queue.length === 0) return;
-    const idx = queue.findIndex((t) => t.id === currentTrack?.id);
-    const next = queue[(idx + 1) % queue.length];
-    if (next) playTrack(next);
+  const handleStop = () => {
+    audioEngine.stopMusic();
+    try {
+      playerRef.current?.stopVideo?.();
+    } catch {}
+    setIsPlaying(false);
   };
 
   const handlePrev = () => {
@@ -186,126 +273,169 @@ export default function FloatingMusicPlayer({ isOpen, onClose, onToggleOpen, foc
     if (prev) playTrack(prev);
   };
 
-  const toggleFav = (track) => {
-    setFavorites((prev) =>
-      prev.some((x) => x.id === track.id)
-        ? prev.filter((x) => x.id !== track.id)
-        : [track, ...prev]
-    );
+  const toggleFavItem = (item) => {
+    if (item.itemType === 'artist') {
+      setFavArtists((prev) =>
+        prev.some((x) => x.id === item.id) ? prev.filter((x) => x.id !== item.id) : [item, ...prev]
+      );
+    } else if (item.itemType === 'playlist') {
+      setFavPlaylists((prev) =>
+        prev.some((x) => x.id === item.id) ? prev.filter((x) => x.id !== item.id) : [item, ...prev]
+      );
+    } else {
+      setFavSongs((prev) =>
+        prev.some((x) => x.id === item.id) ? prev.filter((x) => x.id !== item.id) : [item, ...prev]
+      );
+    }
   };
 
-  const addToQueue = (track) => {
-    setQueue((prev) => (prev.some((x) => x.id === track.id) ? prev : [...prev, track]));
+  const isItemFav = (item) => {
+    if (item.itemType === 'artist') return favArtists.some((x) => x.id === item.id);
+    if (item.itemType === 'playlist') return favPlaylists.some((x) => x.id === item.id);
+    return favSongs.some((x) => x.id === item.id);
   };
 
-  // Search handler (official YouTube Data API v3 if key configured, else curated + direct URL/ID)
-  const handleSearch = async (e) => {
-    e.preventDefault();
-    const q = query.trim();
+  // Official YouTube Data API v3 Search
+  const runSearch = async (rawQuery, typeOverride = searchType) => {
+    const q = (rawQuery || '').trim();
     if (!q) {
       setResults(YT_CURATED_CATALOG);
-      setSearchNote('');
+      setSearchError('');
       return;
     }
 
-    // Check if user pasted a direct YouTube link or 11-char ID
-    const ytId = extractYouTubeId(q);
-    if (ytId) {
-      const directTrack = {
-        id: ytId,
+    // Direct YouTube URL/ID support
+    const directId = extractYouTubeId(q);
+    if (directId) {
+      const item = {
+        id: directId,
         source: 'youtube',
-        title: `YouTube Track (${ytId})`,
+        itemType: 'song',
+        title: `YouTube Track (${directId})`,
         artist: 'Official YouTube Embed',
+        channel: 'YouTube',
         duration: '—',
-        cover: `https://i.ytimg.com/vi/${ytId}/mqdefault.jpg`,
+        views: null,
+        publishedAt: null,
+        cover: `https://i.ytimg.com/vi/${directId}/mqdefault.jpg`,
       };
-      setResults([directTrack, ...YT_CURATED_CATALOG]);
-      playTrack(directTrack);
-      setSearchNote('Playing via official YouTube IFrame Player API.');
+      setResults([item, ...YT_CURATED_CATALOG]);
+      playTrack(item);
+      setSearchError('');
       return;
     }
 
+    // Read API key strictly from Vite environment variable
     const apiKey = import.meta.env.VITE_YOUTUBE_API_KEY;
-    if (apiKey) {
-      setSearching(true);
-      setSearchNote('');
-      try {
-        const res = await fetch(
-          `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=10&q=${encodeURIComponent(
-            q
-          )}&key=${apiKey}`
-        );
-        const data = await res.json();
-        const items = data.items || [];
-        const ids = items.map((it) => it.id.videoId).filter(Boolean).join(',');
-        let durations = {};
+    if (!apiKey) {
+      setSearchError('Please configure your YouTube API Key.');
+      return;
+    }
+
+    setSearching(true);
+    setSearchError('');
+    setSearchHistory((prev) => [q, ...prev.filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 10));
+
+    try {
+      const ytType = typeOverride === 'artist' ? 'channel' : typeOverride === 'playlist' ? 'playlist' : 'video';
+      const searchQuery = typeOverride === 'album' ? `${q} full album` : q;
+      const embedParam = ytType === 'video' ? '&videoEmbeddable=true' : '';
+
+      const res = await fetch(
+        `https://www.googleapis.com/youtube/v3/search?part=snippet&type=${ytType}${embedParam}&maxResults=12&q=${encodeURIComponent(
+          searchQuery
+        )}&key=${encodeURIComponent(apiKey)}`
+      );
+      const data = await res.json();
+
+      if (!res.ok) {
+        const reason = data?.error?.errors?.[0]?.reason || '';
+        if (res.status === 403 && reason.toLowerCase().includes('quota')) {
+          setSearchError('Daily YouTube API limit reached. Please try again tomorrow.');
+        } else {
+          setSearchError(data?.error?.message || 'Unable to search YouTube right now.');
+        }
+        return;
+      }
+
+      const items = data.items || [];
+      let detailsMap = {};
+
+      if (ytType === 'video' && items.length > 0) {
+        const ids = items.map((it) => it.id?.videoId).filter(Boolean).join(',');
         if (ids) {
           const vRes = await fetch(
-            `https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=${ids}&key=${apiKey}`
+            `https://www.googleapis.com/youtube/v3/videos?part=contentDetails,statistics&id=${ids}&key=${encodeURIComponent(
+              apiKey
+            )}`
           );
           const vData = await vRes.json();
           (vData.items || []).forEach((v) => {
-            durations[v.id] = formatIsoDuration(v.contentDetails?.duration);
+            detailsMap[v.id] = {
+              duration: formatIsoDuration(v.contentDetails?.duration),
+              views: v.statistics?.viewCount || null,
+            };
           });
         }
-        setResults(
-          items.map((it) => ({
-            id: it.id.videoId,
+      }
+
+      const mapped = items
+        .map((it) => {
+          const id = it.id?.videoId || it.id?.playlistId || it.id?.channelId;
+          if (!id) return null;
+          const details = detailsMap[id] || {};
+          return {
+            id,
             source: 'youtube',
+            itemType: typeOverride === 'artist' ? 'artist' : typeOverride === 'playlist' ? 'playlist' : 'song',
             title: it.snippet.title,
             artist: it.snippet.channelTitle,
-            duration: durations[it.id.videoId] || '—',
+            channel: it.snippet.channelTitle,
+            duration: typeOverride === 'playlist' ? 'Playlist' : typeOverride === 'artist' ? 'Artist' : details.duration || '—',
+            views: details.views || null,
+            publishedAt: it.snippet.publishedAt || null,
             cover: it.snippet.thumbnails?.medium?.url || it.snippet.thumbnails?.default?.url,
-          }))
-        );
-      } catch {
-        setSearchNote('Could not reach YouTube API. Showing curated study tracks.');
-        setResults(
-          YT_CURATED_CATALOG.filter(
-            (t) =>
-              t.title.toLowerCase().includes(q.toLowerCase()) ||
-              t.artist.toLowerCase().includes(q.toLowerCase())
-          )
-        );
-      } finally {
-        setSearching(false);
-      }
-    } else {
-      const filtered = YT_CURATED_CATALOG.filter(
-        (t) =>
-          t.title.toLowerCase().includes(q.toLowerCase()) ||
-          t.artist.toLowerCase().includes(q.toLowerCase()) ||
-          (t.category || '').toLowerCase().includes(q.toLowerCase())
-      );
-      setResults(filtered);
-      setSearchNote(
-        filtered.length === 0
-          ? 'No curated match. Paste a YouTube URL/ID or add VITE_YOUTUBE_API_KEY for live YouTube search.'
-          : 'Tip: Paste any YouTube URL/ID to play it directly via the official embed.'
-      );
+          };
+        })
+        .filter(Boolean);
+
+      setResults(mapped);
+    } catch {
+      setSearchError('Network error while contacting YouTube API.');
+    } finally {
+      setSearching(false);
     }
+  };
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    runSearch(query, searchType);
   };
 
   const builtinTracks = MUSIC_TRACKS.map((t) => ({
     id: t.id,
     source: 'builtin',
+    itemType: 'song',
     title: t.title,
-    artist: 'FocusFlow Built-in (Copyright-Free)',
+    artist: 'FocusFlow Ensemble',
+    channel: 'Copyright-Free Library',
     duration: '∞ Loop',
+    views: null,
+    publishedAt: null,
     cover: null,
   }));
 
   const renderList = (items) => (
-    <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+    <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
       {items.length === 0 && (
         <p className="text-[11px] text-slate-400 text-center py-5">Nothing here yet.</p>
       )}
       {items.map((t) => {
         const isCurrent = currentTrack?.id === t.id;
-        const isFav = favorites.some((x) => x.id === t.id);
+        const fav = isItemFav(t);
         return (
           <div
-            key={`${t.source}-${t.id}`}
+            key={`${t.source}-${t.itemType || 'song'}-${t.id}`}
             className={`flex items-center gap-2.5 p-2 rounded-xl border text-xs transition ${
               isCurrent
                 ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
@@ -316,11 +446,11 @@ export default function FloatingMusicPlayer({ isOpen, onClose, onToggleOpen, foc
               <img
                 src={t.cover}
                 alt={t.title}
-                className="w-11 h-8 rounded-lg object-cover shrink-0"
+                className="w-12 h-9 rounded-lg object-cover shrink-0"
                 loading="lazy"
               />
             ) : (
-              <div className="w-11 h-8 rounded-lg bg-[var(--accent-soft)] flex items-center justify-center shrink-0">
+              <div className="w-12 h-9 rounded-lg bg-[var(--accent-soft)] flex items-center justify-center shrink-0">
                 <Music2 className="w-4 h-4" style={{ color: 'var(--accent)' }} />
               </div>
             )}
@@ -331,25 +461,43 @@ export default function FloatingMusicPlayer({ isOpen, onClose, onToggleOpen, foc
             >
               <div className="font-medium truncate text-[11px]">{t.title}</div>
               <div className="text-[10px] text-slate-400 truncate">
-                {t.artist} · {t.duration}
+                {t.channel || t.artist} · {t.duration}
               </div>
+              {(t.views || t.publishedAt) && (
+                <div className="flex items-center gap-2 text-[9px] text-slate-500 mt-0.5">
+                  {t.views && (
+                    <span className="inline-flex items-center gap-0.5">
+                      <Eye className="w-2.5 h-2.5" /> {formatViews(t.views)}
+                    </span>
+                  )}
+                  {t.publishedAt && (
+                    <span className="inline-flex items-center gap-0.5">
+                      <Calendar className="w-2.5 h-2.5" /> {formatPubDate(t.publishedAt)}
+                    </span>
+                  )}
+                </div>
+              )}
             </button>
 
+            {t.itemType !== 'artist' && (
+              <button
+                onClick={() =>
+                  setQueue((prev) => (prev.some((x) => x.id === t.id) ? prev : [...prev, t]))
+                }
+                className="p-1 rounded-lg opacity-50 hover:opacity-100 cursor-pointer shrink-0"
+                title="Add to queue"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            )}
             <button
-              onClick={() => addToQueue(t)}
-              className="p-1 rounded-lg opacity-50 hover:opacity-100 cursor-pointer"
-              title="Add to queue"
-            >
-              <Plus className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => toggleFav(t)}
-              className={`p-1 rounded-lg cursor-pointer ${
-                isFav ? 'text-rose-400' : 'opacity-40 hover:opacity-90'
+              onClick={() => toggleFavItem(t)}
+              className={`p-1 rounded-lg cursor-pointer shrink-0 ${
+                fav ? 'text-rose-400' : 'opacity-40 hover:opacity-90'
               }`}
               title="Favorite"
             >
-              <Heart className="w-3.5 h-3.5" fill={isFav ? 'currentColor' : 'none'} />
+              <Heart className="w-3.5 h-3.5" fill={fav ? 'currentColor' : 'none'} />
             </button>
           </div>
         );
@@ -359,7 +507,7 @@ export default function FloatingMusicPlayer({ isOpen, onClose, onToggleOpen, foc
 
   return (
     <>
-      {/* Hidden/Visible official YouTube IFrame container — stays mounted so music never stops */}
+      {/* Persistent Official YouTube IFrame container */}
       <div
         className={`fixed bottom-20 left-5 z-40 w-72 rounded-2xl overflow-hidden border border-white/15 bg-black shadow-2xl transition-all ${
           showVideo && currentTrack?.source === 'youtube' && !focusMode
@@ -378,12 +526,12 @@ export default function FloatingMusicPlayer({ isOpen, onClose, onToggleOpen, foc
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.97 }}
             transition={{ duration: 0.25 }}
-            className="fixed bottom-20 left-4 sm:left-6 z-40 w-[calc(100vw-2rem)] sm:w-[23rem] rounded-3xl border border-white/15 bg-[#0f121a]/95 backdrop-blur-2xl text-slate-100 p-4 shadow-2xl space-y-3"
+            className="fixed bottom-20 left-4 sm:left-6 z-40 w-[calc(100vw-2rem)] sm:w-[25rem] rounded-3xl border border-white/15 bg-[#0f121a]/95 backdrop-blur-2xl text-slate-100 p-4 shadow-2xl space-y-3"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-xs font-semibold">
                 <Search className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-                <span>Music Search (YouTube API)</span>
+                <span>YouTube Music Search</span>
               </div>
               <button
                 onClick={onClose}
@@ -394,24 +542,68 @@ export default function FloatingMusicPlayer({ isOpen, onClose, onToggleOpen, foc
               </button>
             </div>
 
-            <form onSubmit={handleSearch} className="flex gap-1.5">
+            <form onSubmit={handleSearchSubmit} className="flex gap-1.5">
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search song, artist, or paste YouTube URL..."
+                placeholder="Search songs, artists, playlists, albums..."
                 className="flex-1 px-3 py-1.5 rounded-xl bg-black/35 border border-white/15 text-xs outline-none focus:border-[var(--accent)]"
               />
               <button
                 type="submit"
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white cursor-pointer"
                 style={{ background: 'var(--accent)' }}
               >
-                {searching ? '...' : 'Go'}
+                {searching ? '...' : 'Search'}
               </button>
             </form>
 
-            {searchNote && <p className="text-[10px] text-slate-400">{searchNote}</p>}
+            {/* Search Type Filters */}
+            <div className="flex items-center gap-1">
+              {SEARCH_TYPES.map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => {
+                    setSearchType(st.id);
+                    if (query.trim()) runSearch(query, st.id);
+                  }}
+                  className={`px-2.5 py-1 rounded-full text-[10px] font-medium border transition cursor-pointer ${
+                    searchType === st.id
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'border-white/10 opacity-65 hover:opacity-100'
+                  }`}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Search History Chips */}
+            {tab === 'search' && searchHistory.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {searchHistory.slice(0, 5).map((h) => (
+                  <button
+                    key={h}
+                    type="button"
+                    onClick={() => {
+                      setQuery(h);
+                      runSearch(h, searchType);
+                    }}
+                    className="px-2 py-0.5 rounded-full bg-white/5 hover:bg-white/10 text-[9px] text-slate-300 cursor-pointer"
+                  >
+                    {h}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {searchError && (
+              <div className="px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-400/30 text-[11px] text-amber-200">
+                {searchError}
+              </div>
+            )}
 
             {/* Tabs */}
             <div className="grid grid-cols-5 gap-1 p-1 rounded-xl bg-black/30 text-[10px]">
@@ -438,47 +630,73 @@ export default function FloatingMusicPlayer({ isOpen, onClose, onToggleOpen, foc
             {tab === 'library' && renderList(builtinTracks)}
             {tab === 'queue' && renderList(queue)}
             {tab === 'recent' && renderList(recent)}
-            {tab === 'favorites' && renderList(favorites)}
+            {tab === 'favorites' &&
+              renderList([...favSongs, ...favPlaylists, ...favArtists])}
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Persistent Floating Mini-Player (hidden visually in Focus Mode, audio keeps playing!) */}
+      {/* Persistent Floating Mini-Player */}
       {!focusMode && (
-        <div className="fixed bottom-4 left-4 sm:left-6 z-30 flex items-center gap-2 px-3 py-2 rounded-full border border-white/15 bg-black/55 backdrop-blur-2xl text-white shadow-2xl max-w-[calc(100vw-2rem)]">
+        <div className="fixed bottom-4 left-4 sm:left-6 z-30 flex items-center gap-1.5 sm:gap-2 px-3 py-2 rounded-full border border-white/15 bg-black/60 backdrop-blur-2xl text-white shadow-2xl max-w-[calc(100vw-2rem)]">
           <button
-            onClick={handlePrev}
-            className="p-1 hover:text-white/70 transition cursor-pointer"
-            aria-label="Previous"
+            onClick={() => setShuffle((s) => !s)}
+            className={`hidden sm:block p-1 transition cursor-pointer ${
+              shuffle ? 'text-[var(--accent)]' : 'opacity-50 hover:opacity-100'
+            }`}
+            title="Shuffle"
           >
+            <Shuffle className="w-3.5 h-3.5" />
+          </button>
+          <button onClick={handlePrev} className="p-1 hover:text-white/70 cursor-pointer" title="Previous">
             <SkipBack className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={togglePlay}
             className="p-1.5 rounded-full text-white transition hover:scale-105 cursor-pointer"
             style={{ background: 'var(--accent)' }}
-            aria-label={isPlaying ? 'Pause' : 'Play'}
+            title={isPlaying ? 'Pause' : 'Play'}
           >
             {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
           </button>
-          <button
-            onClick={handleNext}
-            className="p-1 hover:text-white/70 transition cursor-pointer"
-            aria-label="Next"
-          >
+          <button onClick={handleStop} className="p-1 opacity-70 hover:opacity-100 cursor-pointer" title="Stop">
+            <Square className="w-3 h-3" />
+          </button>
+          <button onClick={handleNext} className="p-1 hover:text-white/70 cursor-pointer" title="Next">
             <SkipForward className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={() => setRepeat((r) => !r)}
+            className={`hidden sm:block p-1 transition cursor-pointer ${
+              repeat ? 'text-[var(--accent)]' : 'opacity-50 hover:opacity-100'
+            }`}
+            title="Repeat"
+          >
+            <Repeat className="w-3.5 h-3.5" />
           </button>
 
           <button
             onClick={onToggleOpen}
-            className="text-left min-w-0 max-w-[130px] sm:max-w-[160px] px-1 cursor-pointer"
+            className="text-left min-w-0 max-w-[110px] sm:max-w-[150px] px-1 cursor-pointer"
           >
             <div className="text-[11px] font-medium truncate">
               {currentTrack ? currentTrack.title : 'Search Music'}
             </div>
           </button>
 
-          <div className="hidden sm:flex items-center gap-1.5 pl-1">
+          {currentTrack && (
+            <button
+              onClick={() => toggleFavItem(currentTrack)}
+              className={`p-1 cursor-pointer ${
+                isItemFav(currentTrack) ? 'text-rose-400' : 'opacity-45 hover:opacity-100'
+              }`}
+              title="Favorite current song"
+            >
+              <Heart className="w-3.5 h-3.5" fill={isItemFav(currentTrack) ? 'currentColor' : 'none'} />
+            </button>
+          )}
+
+          <div className="hidden md:flex items-center gap-1.5 pl-1">
             <Volume2 className="w-3.5 h-3.5 opacity-70" />
             <input
               type="range"
@@ -487,7 +705,7 @@ export default function FloatingMusicPlayer({ isOpen, onClose, onToggleOpen, foc
               value={volume}
               onChange={(e) => setVolume(Number(e.target.value))}
               className="focus-slider w-14"
-              aria-label="Mini player volume"
+              aria-label="Volume"
             />
           </div>
 
@@ -495,7 +713,7 @@ export default function FloatingMusicPlayer({ isOpen, onClose, onToggleOpen, foc
             <button
               onClick={() => setShowVideo((v) => !v)}
               className="p-1 opacity-70 hover:opacity-100 cursor-pointer"
-              title="Toggle YouTube video"
+              title="Toggle YouTube player"
             >
               {showVideo ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
             </button>
