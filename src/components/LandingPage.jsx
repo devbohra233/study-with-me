@@ -120,7 +120,7 @@ const TESTIMONIALS = [
   },
 ];
 
-export default function LandingPage({ onEnter, isLightTheme = false }) {
+export default function LandingPage({ onEnter, onOpenPricing, isLightTheme = false }) {
   const [authModal, setAuthModal] = useState(null); // 'login' | 'signup' | null
   const [nameInput, setNameInput] = useState('');
   const [emailInput, setEmailInput] = useState('');
@@ -155,6 +155,9 @@ export default function LandingPage({ onEnter, isLightTheme = false }) {
           <a href="#features" className="hover:text-white transition">Features</a>
           <a href="#community" className="hover:text-white transition">Community</a>
           <a href="#testimonials" className="hover:text-white transition">Testimonials</a>
+          <button onClick={onOpenPricing} className="hover:text-white transition cursor-pointer">
+            Pricing
+          </button>
         </nav>
         <div className="flex items-center gap-2">
           <button

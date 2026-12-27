@@ -36,6 +36,9 @@ import {
   Fan,
   Clock,
   Heart,
+  Lock,
+  Crown,
+  User,
   Image as ImageIcon,
   ListChecks,
   FileText,
@@ -46,7 +49,12 @@ import {
 import BackgroundScene from './components/BackgroundScene';
 import BrandLogo from './components/BrandLogo';
 import LandingPage from './components/LandingPage';
+import PricingPage from './components/PricingPage';
+import CheckoutModal from './components/CheckoutModal';
+import AccountModal from './components/AccountModal';
+import AdminPanel from './components/AdminPanel';
 import SettingsModal from './components/SettingsModal';
+import { hasPlanAccess } from './data/plans';
 import TodoPanel from './components/TodoPanel';
 import NotesPanel from './components/NotesPanel';
 import StatsPanel from './components/StatsPanel';
@@ -122,6 +130,30 @@ function getDailyQuote() {
 }
 
 export default function App() {
+  // Freemium SaaS state (persisted locally for demo)
+  const [currentPlan, setCurrentPlan] = useState(() => localStorage.getItem('ff_plan') || 'free');
+  const [subStatus, setSubStatus] = useState(() => localStorage.getItem('ff_sub_status') || 'active');
+  const [invoices, setInvoices] = useState(() => loadLS('ff_invoices', []));
+  const [showPricing, setShowPricing] = useState(false);
+  const [checkoutState, setCheckoutState] = useState(null); // { plan, billing } | null
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
+
+  useEffect(() => localStorage.setItem('ff_plan', currentPlan), [currentPlan]);
+  useEffect(() => localStorage.setItem('ff_sub_status', subStatus), [subStatus]);
+  useEffect(() => localStorage.setItem('ff_invoices', JSON.stringify(invoices)), [invoices]);
+
+  const isPro = hasPlanAccess(currentPlan, 'pro');
+  const isPlus = hasPlanAccess(currentPlan, 'plus');
+
+  const handleCheckoutComplete = (invoice) => {
+    setCurrentPlan(invoice.planId);
+    setSubStatus('active');
+    setInvoices((prev) => [invoice, ...prev]);
+    setCheckoutState(null);
+    setShowPricing(false);
+  };
+
   // Loading splash screen & Welcome Landing Page gate
   const [booting, setBooting] = useState(true);
   const [showLanding, setShowLanding] = useState(true);
@@ -520,7 +552,29 @@ export default function App() {
       />
 
       <AnimatePresence mode="wait">
-        {showLanding ? (
+        {showPricing ? (
+          <motion.div
+            key="pricing-page"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.3 }}
+          >
+            <PricingPage
+              currentPlan={currentPlan}
+              isLightTheme={isLightTheme}
+              onBack={() => setShowPricing(false)}
+              onSelectPlan={(plan, billing) => {
+                if (plan.id === 'free') {
+                  setCurrentPlan('free');
+                  setShowPricing(false);
+                } else {
+                  setCheckoutState({ plan, billing });
+                }
+              }}
+            />
+          </motion.div>
+        ) : showLanding ? (
           <motion.div
             key="landing-page"
             initial={{ opacity: 0 }}
@@ -528,7 +582,11 @@ export default function App() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.35 }}
           >
-            <LandingPage onEnter={() => setShowLanding(false)} isLightTheme={isLightTheme} />
+            <LandingPage
+              onEnter={() => setShowLanding(false)}
+              onOpenPricing={() => setShowPricing(true)}
+              isLightTheme={isLightTheme}
+            />
           </motion.div>
         ) : focusMode ? (
           /* ════════════════ FOCUS MODE ════════════════ */
@@ -641,6 +699,26 @@ export default function App() {
                 >
                   {clockStr}
                 </div>
+
+                {!isPro && (
+                  <button
+                    onClick={() => setShowPricing(true)}
+                    className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold text-white shadow-md transition hover:scale-105 cursor-pointer"
+                    style={{ background: 'var(--accent)' }}
+                  >
+                    <Crown className="w-3.5 h-3.5" />
+                    <span>Upgrade to Pro</span>
+                  </button>
+                )}
+
+                <button
+                  onClick={() => setAccountOpen(true)}
+                  className={`p-2.5 rounded-full border backdrop-blur-xl transition hover:scale-105 cursor-pointer ${subtleBtn}`}
+                  title="Account & Billing"
+                  aria-label="Account"
+                >
+                  <User className="w-4 h-4" />
+                </button>
 
                 {installPrompt && (
                   <button
@@ -837,20 +915,23 @@ export default function App() {
                   </div>
                   <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
                     {AMBIENT_SOUNDS.filter((s) => !soundFavOnly || favSounds.includes(s.id)).map((sound) => {
+                      const soundIdx = AMBIENT_SOUNDS.findIndex((x) => x.id === sound.id);
+                      const locked = !isPro && soundIdx >= 10;
                       const Icon = SOUND_ICONS[sound.icon] || Radio;
                       const st = ambientState[sound.id] || { active: false, volume: 0.5 };
                       const isFav = favSounds.includes(sound.id);
                       return (
-                        <div key={sound.id} className="flex items-center gap-1.5">
+                        <div key={sound.id} className={`flex items-center gap-1.5 ${locked ? 'opacity-65' : ''}`}>
                           <button
-                            onClick={() => toggleAmbient(sound.id)}
+                            onClick={() => (locked ? setShowPricing(true) : toggleAmbient(sound.id))}
                             className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition cursor-pointer ${
-                              st.active ? 'text-white' : subtleBtn
+                              st.active && !locked ? 'text-white' : subtleBtn
                             }`}
-                            style={st.active ? { background: 'var(--accent)' } : undefined}
-                            aria-label={`${st.active ? 'Pause' : 'Play'} ${sound.name}`}
+                            style={st.active && !locked ? { background: 'var(--accent)' } : undefined}
+                            aria-label={locked ? `Unlock ${sound.name}` : `${st.active ? 'Pause' : 'Play'} ${sound.name}`}
+                            title={locked ? 'Upgrade to Pro to unlock' : sound.name}
                           >
-                            <Icon className="w-3.5 h-3.5" />
+                            {locked ? <Lock className="w-3 h-3" /> : <Icon className="w-3.5 h-3.5" />}
                           </button>
                           <span className="text-[11px] font-medium w-22 truncate">{sound.name}</span>
                           <input
@@ -858,9 +939,10 @@ export default function App() {
                             min="0"
                             max="1"
                             step="0.01"
+                            disabled={locked}
                             value={st.volume}
                             onChange={(e) => setAmbientVol(sound.id, parseFloat(e.target.value))}
-                            className="focus-slider flex-1"
+                            className="focus-slider flex-1 disabled:opacity-40"
                             aria-label={`${sound.name} volume`}
                           />
                           <button
@@ -1054,19 +1136,24 @@ export default function App() {
                     <div className="space-y-2.5">
                       {/* Background Motion Mode */}
                       <div className="flex items-center gap-1 p-1 rounded-xl bg-black/20">
-                        {['static', 'animated', 'parallax'].map((m) => (
-                          <button
-                            key={m}
-                            onClick={() => setMotionMode(m)}
-                            className={`flex-1 py-1 rounded-lg text-[10px] font-medium capitalize transition cursor-pointer ${
-                              motionMode === m
-                                ? 'bg-white/20 text-white shadow-sm'
-                                : 'opacity-55 hover:opacity-90'
-                            }`}
-                          >
-                            {m}
-                          </button>
-                        ))}
+                        {['static', 'animated', 'parallax'].map((m) => {
+                          const modeLocked = m !== 'static' && !isPlus;
+                          return (
+                            <button
+                              key={m}
+                              onClick={() => (modeLocked ? setShowPricing(true) : setMotionMode(m))}
+                              className={`flex-1 py-1 rounded-lg text-[10px] font-medium capitalize inline-flex items-center justify-center gap-1 transition cursor-pointer ${
+                                motionMode === m
+                                  ? 'bg-white/20 text-white shadow-sm'
+                                  : 'opacity-55 hover:opacity-90'
+                              }`}
+                              title={modeLocked ? 'Upgrade to Focus Plus to unlock' : m}
+                            >
+                              {modeLocked && <Lock className="w-2.5 h-2.5" />}
+                              <span>{m}</span>
+                            </button>
+                          );
+                        })}
                       </div>
 
                       {/* Category Filter Pills */}
@@ -1086,7 +1173,7 @@ export default function App() {
                         ))}
                       </div>
 
-                      {/* Scenes List (48 themes) */}
+                      {/* Scenes List (48 themes, first 10 free) */}
                       <div className="grid grid-cols-1 gap-1.5 max-h-[19rem] overflow-y-auto pr-1">
                         {SCENES.filter((s) =>
                           sceneCategory === 'All'
@@ -1095,21 +1182,27 @@ export default function App() {
                             ? favScenes.includes(s.id)
                             : s.category === sceneCategory
                         ).map((s) => {
+                          const sIdx = SCENES.findIndex((x) => x.id === s.id);
+                          const locked = !isPro && sIdx >= 10;
                           const active = sceneId === s.id;
                           const isFav = favScenes.includes(s.id);
                           return (
                             <div key={s.id} className="flex items-center gap-1">
                               <button
-                                onClick={() => setSceneId(s.id)}
+                                onClick={() => (locked ? setShowPricing(true) : setSceneId(s.id))}
                                 className={`flex-1 flex items-center justify-between px-3 py-1.5 rounded-xl border text-left text-xs font-medium transition cursor-pointer min-w-0 ${
                                   active
                                     ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
                                     : subtleBtn
-                                }`}
+                                } ${locked ? 'opacity-65' : ''}`}
+                                title={locked ? 'Upgrade to Pro to unlock' : s.name}
                               >
-                                <span className="truncate">{s.name}</span>
+                                <span className="truncate flex items-center gap-1.5">
+                                  {locked && <Lock className="w-3 h-3 shrink-0 opacity-80" />}
+                                  <span className="truncate">{s.name}</span>
+                                </span>
                                 <span className="hidden sm:inline text-[9px] opacity-55 ml-2 shrink-0">
-                                  {s.tag}
+                                  {locked ? 'Pro' : s.tag}
                                 </span>
                               </button>
                               <button
@@ -1142,7 +1235,25 @@ export default function App() {
                   )}
 
                   {rightTab === 'stats' && (
-                    <StatsPanel history={history} isLightTheme={isLightTheme} />
+                    <div className="relative">
+                      <div className={!isPro ? 'blur-[2.5px] pointer-events-none select-none opacity-65' : ''}>
+                        <StatsPanel history={history} isLightTheme={isLightTheme} />
+                      </div>
+                      {!isPro && (
+                        <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-4 bg-black/20 rounded-2xl">
+                          <Lock className="w-6 h-6 mb-2" style={{ color: 'var(--accent)' }} />
+                          <p className="text-xs font-semibold mb-1">Advanced Analytics &amp; Heatmap</p>
+                          <p className="text-[11px] opacity-75 mb-3">Upgrade to Focus Pro to unlock</p>
+                          <button
+                            onClick={() => setShowPricing(true)}
+                            className="px-4 py-1.5 rounded-full text-xs font-semibold text-white shadow-lg cursor-pointer hover:scale-105 transition"
+                            style={{ background: 'var(--accent)' }}
+                          >
+                            Upgrade to Unlock
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               </motion.aside>
@@ -1159,6 +1270,34 @@ export default function App() {
         onUpdateSettings={handleUpdateSettings}
         sceneId={sceneId}
         onSelectScene={setSceneId}
+      />
+
+      {/* Demo Checkout Modal */}
+      <CheckoutModal
+        plan={checkoutState?.plan}
+        billing={checkoutState?.billing}
+        onClose={() => setCheckoutState(null)}
+        onComplete={handleCheckoutComplete}
+      />
+
+      {/* User Account & Billing Modal */}
+      <AccountModal
+        open={accountOpen}
+        onClose={() => setAccountOpen(false)}
+        currentPlan={currentPlan}
+        subStatus={subStatus}
+        invoices={invoices}
+        onOpenPricing={() => setShowPricing(true)}
+        onCancelPlan={() => setSubStatus('cancelled')}
+        onRenewPlan={() => setSubStatus('active')}
+        onOpenAdmin={() => setAdminOpen(true)}
+      />
+
+      {/* Admin Panel Modal */}
+      <AdminPanel
+        open={adminOpen}
+        onClose={() => setAdminOpen(false)}
+        invoices={invoices}
       />
     </div>
   );
