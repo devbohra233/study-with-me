@@ -67,7 +67,7 @@ export const PLANS = [
   {
     id: 'lifetime',
     name: 'Lifetime',
-    tagline: 'Pay once. Unlock every FocusFlow feature forever.',
+    tagline: 'Pay once. Unlock every RienvaStudy feature forever.',
     monthlyPrice: 1999,
     yearlyPrice: 1999,
     oneTime: true,
@@ -117,7 +117,7 @@ export const PAYMENT_METHODS = [
 
 export const PRICING_FAQS = [
   {
-    q: 'Can I use FocusFlow for free forever?',
+    q: 'Can I use RienvaStudy for free forever?',
     a: 'Yes! Our Free plan includes the Pomodoro timer, 10 backgrounds, 10 ambient sounds, 20 music tracks, tasks, notes, daily stats, and fullscreen focus mode.',
   },
   {

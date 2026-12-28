@@ -70,7 +70,7 @@ export default function FocusWorkspace({ onBackHome, sceneId, onSelectScene, set
           // Session finished
           audioEngine.playAlarm(settings.alarmSound);
           if (settings.notifications && 'Notification' in window && Notification.permission === 'granted') {
-            new Notification('FocusFlow', {
+            new Notification('RienvaStudy', {
               body: mode === 'focus' ? 'Focus session complete! Time for a break.' : 'Break finished! Ready to focus?',
             });
           }
@@ -320,7 +320,7 @@ export default function FocusWorkspace({ onBackHome, sceneId, onSelectScene, set
                   title="Back to Landing Page"
                 >
                   <BrandLogo className="w-8 h-8" />
-                  <span className="font-semibold tracking-tight">FocusFlow</span>
+                  <span className="font-semibold tracking-tight">RienvaStudy</span>
                 </button>
                 <span className="hidden sm:inline-block opacity-30">|</span>
                 <div className="hidden sm:flex items-center gap-2 text-xs opacity-80">

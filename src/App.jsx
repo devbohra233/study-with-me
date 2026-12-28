@@ -325,7 +325,7 @@ export default function App() {
             recordSession(Math.max(1, Math.round(totalSeconds / 60)));
           }
           if (settings.notifications && 'Notification' in window && Notification.permission === 'granted') {
-            new Notification('FocusFlow', {
+            new Notification('RienvaStudy', {
               body: isBreak ? 'Break finished! Ready to focus?' : 'Focus session complete! Great work.',
             });
           }
@@ -361,13 +361,13 @@ export default function App() {
         el.textContent = `${String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:${String(secondsLeft % 60).padStart(2, '0')}`;
         const label = pipWin.document.createElement('div');
         label.style.cssText = 'font-size:0.7rem;opacity:0.65;margin-top:4px;font-family:sans-serif;text-transform:uppercase;letter-spacing:0.15em;';
-        label.textContent = modeId === 'short' ? 'Break' : 'FocusFlow';
+        label.textContent = modeId === 'short' ? 'Break' : 'RienvaStudy';
         pipWin.document.body.appendChild(el);
         pipWin.document.body.appendChild(label);
         pipRef.current = pipWin;
       } catch {}
     } else {
-      window.open('', 'FocusFlowTimer', 'width=240,height=120');
+      window.open('', 'RienvaStudyTimer', 'width=240,height=120');
     }
   };
 
@@ -538,7 +538,7 @@ export default function App() {
               className="flex flex-col items-center gap-3"
             >
               <BrandLogo className="w-12 h-12" />
-              <span className="text-xl font-semibold tracking-tight">FocusFlow</span>
+              <span className="text-xl font-semibold tracking-tight">RienvaStudy</span>
               <span className="text-xs text-slate-400">Preparing your calm workspace...</span>
             </motion.div>
           </motion.div>
@@ -688,7 +688,7 @@ export default function App() {
                 <BrandLogo className="w-9 h-9 shrink-0" />
                 <div className="min-w-0">
                   <div className="text-base sm:text-lg font-semibold tracking-tight leading-none">
-                    FocusFlow
+                    RienvaStudy
                   </div>
                   <div className={`text-[11px] truncate mt-0.5 ${mutedText}`}>
                     {greeting} · {dateStr}
@@ -730,7 +730,7 @@ export default function App() {
                       setInstallPrompt(null);
                     }}
                     className={`hidden md:flex items-center gap-1.5 px-3 py-2 rounded-full border backdrop-blur-xl text-xs font-medium transition hover:scale-105 cursor-pointer ${subtleBtn}`}
-                    title="Install FocusFlow App"
+                    title="Install RienvaStudy App"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Install</span>

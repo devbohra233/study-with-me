@@ -1,4 +1,4 @@
-// Procedural Web Audio API engine for FocusFlow
+// Procedural Web Audio API engine for RienvaStudy
 // Zero external audio files required — 100% original, royalty-free, offline-ready.
 
 class AudioEngine {

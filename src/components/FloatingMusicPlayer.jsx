@@ -417,7 +417,7 @@ export default function FloatingMusicPlayer({ isOpen, onClose, onToggleOpen, foc
     source: 'builtin',
     itemType: 'song',
     title: t.title,
-    artist: 'FocusFlow Ensemble',
+    artist: 'RienvaStudy Ensemble',
     channel: 'Copyright-Free Library',
     duration: '∞ Loop',
     views: null,

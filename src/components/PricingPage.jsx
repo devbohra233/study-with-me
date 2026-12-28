@@ -13,7 +13,7 @@ import BrandLogo from './BrandLogo';
 import { PLANS, COMPARISON_ROWS, PRICING_FAQS } from '../data/plans';
 
 const PRICING_TESTIMONIALS = [
-  { quote: 'FocusFlow Pro turned my exam prep into a calm daily ritual.', author: 'Dev Bohra' },
+  { quote: 'RienvaStudy Pro turned my exam prep into a calm daily ritual.', author: 'Dev Bohra' },
   { quote: 'The ambient mixer and heatmaps alone are worth every rupee.', author: 'Ruhi Singh' },
   { quote: 'Simple, distraction-free, and genuinely keeps me consistent.', author: 'Aarav Sharma' },
 ];
@@ -41,11 +41,11 @@ export default function PricingPage({
           className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border backdrop-blur-xl text-xs sm:text-sm font-medium transition hover:scale-105 cursor-pointer ${cardSurface}`}
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to FocusFlow</span>
+          <span>Back to RienvaStudy</span>
         </button>
         <div className="flex items-center gap-2.5">
           <BrandLogo className="w-8 h-8" />
-          <span className="font-semibold tracking-tight">FocusFlow Plans</span>
+          <span className="font-semibold tracking-tight">RienvaStudy Plans</span>
         </div>
       </header>
 

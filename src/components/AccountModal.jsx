@@ -18,7 +18,7 @@ export default function AccountModal({
 
   const downloadInvoice = (inv) => {
     const content = [
-      'FocusFlow — Demo Invoice',
+      'RienvaStudy — Demo Invoice',
       `Invoice ID: ${inv.invoiceId}`,
       `Date: ${new Date(inv.date).toLocaleString()}`,
       `Plan: ${inv.planName} (${inv.billing})`,

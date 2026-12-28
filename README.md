@@ -1,4 +1,4 @@
-# FocusFlow
+# RienvaStudy
 
 A calm, distraction-free **Study With Me** web application built with React, Vite, Tailwind CSS, Framer Motion, and Lucide Icons.
 

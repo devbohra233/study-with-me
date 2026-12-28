@@ -1,7 +1,7 @@
 {
-  "name": "FocusFlow — Calm Study Sanctuary",
-  "short_name": "FocusFlow",
-  "description": "A minimal, distraction-free Study With Me timer with ambient soundscapes, relaxing music, tasks, notes, and study stats.",
+  "name": "RienvaStudy — Study Better. Stay Focused.",
+  "short_name": "RienvaStudy",
+  "description": "RienvaStudy is a modern study companion that helps students stay productive with Pomodoro sessions, calming environments, ambient sounds, focus music, and progress tracking.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0B0D12",

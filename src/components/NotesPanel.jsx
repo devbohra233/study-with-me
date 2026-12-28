@@ -35,7 +35,7 @@ export default function NotesPanel({ notes, setNotes, isLightTheme }) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `focusflow-notes-${new Date().toISOString().slice(0, 10)}.txt`;
+    a.download = `rienvastudy-notes-${new Date().toISOString().slice(0, 10)}.txt`;
     a.click();
     URL.revokeObjectURL(url);
   };

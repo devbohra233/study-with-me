@@ -107,7 +107,7 @@ const DEMO_STUDENTS = [
 
 const TESTIMONIALS = [
   {
-    quote: 'FocusFlow helped me build a daily study routine.',
+    quote: 'RienvaStudy helped me build a daily study routine.',
     author: 'Dev Bohra',
   },
   {
@@ -148,7 +148,7 @@ export default function LandingPage({ onEnter, onOpenPricing, isLightTheme = fal
       <header className="w-full max-w-6xl mx-auto px-6 py-5 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <BrandLogo className="w-9 h-9" />
-          <span className="text-lg font-semibold tracking-tight">FocusFlow</span>
+          <span className="text-lg font-semibold tracking-tight">RienvaStudy</span>
         </div>
         <nav className={`hidden md:flex items-center gap-6 text-sm ${mutedText}`}>
           <a href="#about" className="hover:text-white transition">About</a>
@@ -193,7 +193,7 @@ export default function LandingPage({ onEnter, onOpenPricing, isLightTheme = fal
           transition={{ duration: 0.65, delay: 0.08 }}
           className="text-4xl sm:text-6xl font-bold tracking-tight leading-tight mb-5"
         >
-          Welcome to <span style={{ color: 'var(--accent)' }}>FocusFlow</span>
+          Welcome to <span style={{ color: 'var(--accent)' }}>RienvaStudy</span>
         </motion.h1>
 
         <motion.p
@@ -202,7 +202,7 @@ export default function LandingPage({ onEnter, onOpenPricing, isLightTheme = fal
           transition={{ duration: 0.65, delay: 0.16 }}
           className={`text-base sm:text-xl max-w-2xl mb-10 leading-relaxed ${mutedText}`}
         >
-          Join thousands of students building better study habits with FocusFlow.
+          Join thousands of students building better study habits with RienvaStudy.
         </motion.p>
 
         <motion.div
@@ -248,11 +248,11 @@ export default function LandingPage({ onEnter, onOpenPricing, isLightTheme = fal
           className={`rounded-3xl border backdrop-blur-2xl p-8 sm:p-10 ${cardSurface}`}
         >
           <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight mb-4">
-            About FocusFlow
+            About RienvaStudy
           </h2>
           <p className={`text-sm sm:text-base leading-relaxed mb-6 ${mutedText}`}>
-            FocusFlow is a calm, distraction-free study sanctuary built around the proven Pomodoro technique.
-            Whether you are preparing for exams, coding, researching, or doing deep creative work, FocusFlow
+            RienvaStudy is a calm, distraction-free study sanctuary built around the proven Pomodoro technique.
+            Whether you are preparing for exams, coding, researching, or doing deep creative work, RienvaStudy
             pairs relaxing atmospheres with procedural soundscapes to help you enter flow effortlessly.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
@@ -273,10 +273,10 @@ export default function LandingPage({ onEnter, onOpenPricing, isLightTheme = fal
         </motion.div>
       </section>
 
-      {/* Why Choose FocusFlow */}
+      {/* Why Choose RienvaStudy */}
       <section id="features" className="w-full max-w-6xl mx-auto px-6 py-16">
         <div className="text-center mb-10">
-          <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight">Why Choose FocusFlow</h2>
+          <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight">Why Choose RienvaStudy</h2>
           <p className={`mt-2 text-sm sm:text-base ${mutedText}`}>
             Thoughtful tools designed to keep your mind calm and your work moving forward.
           </p>
@@ -420,7 +420,7 @@ export default function LandingPage({ onEnter, onOpenPricing, isLightTheme = fal
         <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-2.5">
             <BrandLogo className="w-6 h-6" />
-            <span className="font-semibold text-sm">FocusFlow</span>
+            <span className="font-semibold text-sm">RienvaStudy</span>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-5">
             <a href="#about" className="hover:text-white transition">About</a>
@@ -430,7 +430,7 @@ export default function LandingPage({ onEnter, onOpenPricing, isLightTheme = fal
             <a href="#contact" onClick={(e) => e.preventDefault()} className="hover:text-white transition">Contact</a>
             <a href="#support" onClick={(e) => e.preventDefault()} className="hover:text-white transition">Support</a>
           </div>
-          <div>© {new Date().getFullYear()} FocusFlow</div>
+          <div>© {new Date().getFullYear()} RienvaStudy</div>
         </div>
       </footer>
 
