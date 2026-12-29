@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useRef, lazy, Suspense } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Sun,
@@ -40,6 +40,7 @@ import {
   Crown,
   User,
   Search,
+  Video,
   Image as ImageIcon,
   ListChecks,
   FileText,
@@ -56,6 +57,7 @@ import AccountModal from './components/AccountModal';
 import AdminPanel from './components/AdminPanel';
 import FloatingMusicPlayer from './components/FloatingMusicPlayer';
 import SettingsModal from './components/SettingsModal';
+const ScreenStudio = lazy(() => import('./components/ScreenStudio'));
 import { hasPlanAccess } from './data/plans';
 import TodoPanel from './components/TodoPanel';
 import NotesPanel from './components/NotesPanel';
@@ -70,6 +72,12 @@ import {
   TIMER_MODES,
 } from './data/constants';
 import { audioEngine } from './utils/audioEngine';
+import {
+  initNativeApp,
+  setImmersiveMode,
+  setScreenKeepAwake,
+  notifySessionComplete,
+} from './utils/nativeBridge';
 
 const DEFAULT_SETTINGS = {
   theme: 'dark',
@@ -141,6 +149,7 @@ export default function App() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [musicSearchOpen, setMusicSearchOpen] = useState(false);
+  const [studioOpen, setStudioOpen] = useState(false);
 
   useEffect(() => localStorage.setItem('ff_plan', currentPlan), [currentPlan]);
   useEffect(() => localStorage.setItem('ff_sub_status', subStatus), [subStatus]);
@@ -324,10 +333,11 @@ export default function App() {
           if (!isBreak) {
             recordSession(Math.max(1, Math.round(totalSeconds / 60)));
           }
-          if (settings.notifications && 'Notification' in window && Notification.permission === 'granted') {
-            new Notification('RienvaStudy', {
-              body: isBreak ? 'Break finished! Ready to focus?' : 'Focus session complete! Great work.',
-            });
+          if (settings.notifications) {
+            notifySessionComplete(
+              'RienvaStudy',
+              isBreak ? 'Break finished! Ready to focus?' : 'Focus session complete! Great work.'
+            );
           }
           const nextMode = isBreak ? 'pomodoro' : 'short';
           const autoGo = isBreak ? settings.autoStartFocus : settings.autoStartBreak;
@@ -341,6 +351,19 @@ export default function App() {
     }, 1000);
     return () => clearInterval(id);
   }, [isRunning, modeId, totalSeconds, settings, customMinutes, getModeSeconds, recordSession]);
+
+  // Native Android lifecycle: status bar, splash screen, keep-awake during focus sessions
+  useEffect(() => {
+    initNativeApp();
+  }, []);
+
+  useEffect(() => {
+    setScreenKeepAwake(isRunning || focusMode);
+  }, [isRunning, focusMode]);
+
+  useEffect(() => {
+    setImmersiveMode(focusMode || isFullscreen);
+  }, [focusMode, isFullscreen]);
 
   // Picture-in-Picture Floating Timer
   const pipRef = useRef(null);
@@ -736,6 +759,16 @@ export default function App() {
                     <span>Install</span>
                   </button>
                 )}
+
+                <button
+                  onClick={() => setStudioOpen(true)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-full border backdrop-blur-xl text-xs font-medium transition hover:scale-105 cursor-pointer ${subtleBtn}`}
+                  title="Rienva Studio (Record, Share, Stream & Camera)"
+                  aria-label="Rienva Studio"
+                >
+                  <Video className="w-4 h-4" />
+                  <span className="hidden xl:inline">Rienva Studio</span>
+                </button>
 
                 <button
                   onClick={() => setMusicSearchOpen((o) => !o)}
@@ -1319,6 +1352,21 @@ export default function App() {
         onToggleOpen={() => setMusicSearchOpen((o) => !o)}
         focusMode={focusMode}
       />
+
+      {/* Lazy-Loaded Screen Studio (Screen Recording & Live Streaming) */}
+      {studioOpen && (
+        <Suspense fallback={null}>
+          <ScreenStudio
+            open={studioOpen}
+            onClose={() => setStudioOpen(false)}
+            isPro={isPro}
+            onOpenPricing={() => {
+              setStudioOpen(false);
+              setShowPricing(true);
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

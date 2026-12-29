@@ -23,3 +23,9 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Android signing secrets
+*.jks
+*.keystore
+android/keystore.properties
+android/app/google-services.json

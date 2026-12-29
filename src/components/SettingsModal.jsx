@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Sun, Moon, Bell, Volume2, Type, Clock, Target, Sparkles } from 'lucide-react';
 import { ACCENT_COLORS, ALARM_SOUNDS, FONT_OPTIONS, SCENES } from '../data/constants';
 import { audioEngine } from '../utils/audioEngine';
+import { requestNativeNotificationPermission } from '../utils/nativeBridge';
 
 export default function SettingsModal({ open, onClose, settings, onUpdateSettings, sceneId, onSelectScene }) {
   const isLight = settings.theme === 'light';
@@ -214,8 +215,8 @@ export default function SettingsModal({ open, onClose, settings, onUpdateSetting
                   checked={settings.notifications}
                   onChange={(e) => {
                     const checked = e.target.checked;
-                    if (checked && 'Notification' in window && Notification.permission === 'default') {
-                      Notification.requestPermission();
+                    if (checked) {
+                      requestNativeNotificationPermission();
                     }
                     onUpdateSettings({ notifications: checked });
                   }}
