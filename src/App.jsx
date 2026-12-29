@@ -39,7 +39,6 @@ import {
   Lock,
   Crown,
   User,
-  Search,
   Video,
   Image as ImageIcon,
   ListChecks,
@@ -55,7 +54,6 @@ import PricingPage from './components/PricingPage';
 import CheckoutModal from './components/CheckoutModal';
 import AccountModal from './components/AccountModal';
 import AdminPanel from './components/AdminPanel';
-import FloatingMusicPlayer from './components/FloatingMusicPlayer';
 import SettingsModal from './components/SettingsModal';
 const ScreenStudio = lazy(() => import('./components/ScreenStudio'));
 import { hasPlanAccess } from './data/plans';
@@ -148,7 +146,6 @@ export default function App() {
   const [checkoutState, setCheckoutState] = useState(null); // { plan, billing } | null
   const [accountOpen, setAccountOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
-  const [musicSearchOpen, setMusicSearchOpen] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
 
   useEffect(() => localStorage.setItem('ff_plan', currentPlan), [currentPlan]);
@@ -771,15 +768,6 @@ export default function App() {
                 </button>
 
                 <button
-                  onClick={() => setMusicSearchOpen((o) => !o)}
-                  className={`p-2.5 rounded-full border backdrop-blur-xl transition hover:scale-105 cursor-pointer ${subtleBtn}`}
-                  title="Search Music (YouTube API)"
-                  aria-label="Search Music"
-                >
-                  <Search className="w-4 h-4" />
-                </button>
-
-                <button
                   onClick={openPiP}
                   className={`p-2.5 rounded-full border backdrop-blur-xl transition hover:scale-105 cursor-pointer ${subtleBtn}`}
                   title="Floating Mini Timer (PiP)"
@@ -1343,14 +1331,6 @@ export default function App() {
         open={adminOpen}
         onClose={() => setAdminOpen(false)}
         invoices={invoices}
-      />
-
-      {/* Persistent Floating Music Search Mini-Player (always mounted so playback never stops) */}
-      <FloatingMusicPlayer
-        isOpen={musicSearchOpen}
-        onClose={() => setMusicSearchOpen(false)}
-        onToggleOpen={() => setMusicSearchOpen((o) => !o)}
-        focusMode={focusMode}
       />
 
       {/* Lazy-Loaded Screen Studio (Screen Recording & Live Streaming) */}
